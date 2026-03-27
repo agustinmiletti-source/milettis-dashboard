@@ -1,114 +1,71 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { requireAuth } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const mes = searchParams.get('mes') || getCurrentMonth();
+  try {
+    const { supabase, negocioId } = await requireAuth();
+    const { searchParams } = new URL(req.url);
+    const mes = searchParams.get('mes') || getCurrentMonth();
 
-  const { data: categorias } = await supabase
-    .from('ingresos_categorias')
-    .select('*')
-    .order('orden');
+    const { data: categorias } = await supabase.from('ingresos_categorias').select('*').eq('negocio_id', negocioId).order('orden');
+    const { data: ingresos } = await supabase.from('ingresos_mensuales').select('*').eq('negocio_id', negocioId).eq('mes', mes);
 
-  const { data: ingresos } = await supabase
-    .from('ingresos_mensuales')
-    .select('*')
-    .eq('mes', mes);
+    const result = (categorias || []).map(cat => {
+      const ingreso = (ingresos || []).find(g => g.ingreso_categoria_id === cat.id);
+      return { ...cat, ingreso_id: ingreso?.id || null, monto: ingreso?.monto || 0, notas: ingreso?.notas || '' };
+    });
+    const totalMes = result.reduce((sum, g) => sum + g.monto, 0);
 
-  const result = (categorias || []).map(cat => {
-    const ingreso = (ingresos || []).find(g => g.ingreso_categoria_id === cat.id);
-    return {
-      ...cat,
-      ingreso_id: ingreso?.id || null,
-      monto: ingreso?.monto || 0,
-      notas: ingreso?.notas || '',
-    };
-  });
+    const { data: mesesData } = await supabase.from('ingresos_mensuales').select('mes').eq('negocio_id', negocioId).order('mes', { ascending: false });
+    const mesesDisponibles = [...new Set((mesesData || []).map(m => m.mes))];
+    if (!mesesDisponibles.includes(mes)) mesesDisponibles.unshift(mes);
 
-  const totalMes = result.reduce((sum, g) => sum + g.monto, 0);
+    // Comparison data
+    const { data: allIngresos } = await supabase.from('ingresos_mensuales').select('mes, monto').eq('negocio_id', negocioId).order('mes', { ascending: false });
+    const { data: allGastos } = await supabase.from('gastos_mensuales').select('mes, monto').eq('negocio_id', negocioId).order('mes', { ascending: false });
 
-  // Get available months
-  const { data: mesesData } = await supabase
-    .from('ingresos_mensuales')
-    .select('mes')
-    .order('mes', { ascending: false });
+    const porMesIng: Record<string, number> = {};
+    for (const i of allIngresos || []) porMesIng[i.mes] = (porMesIng[i.mes] || 0) + (i.monto || 0);
+    const porMesGas: Record<string, number> = {};
+    for (const g of allGastos || []) porMesGas[g.mes] = (porMesGas[g.mes] || 0) + (g.monto || 0);
 
-  const mesesDisponibles = [...new Set((mesesData || []).map(m => m.mes))];
-  if (!mesesDisponibles.includes(mes)) mesesDisponibles.unshift(mes);
+    const allMeses = [...new Set([...Object.keys(porMesIng), ...Object.keys(porMesGas)])].sort().slice(-6);
+    const comparacion = allMeses.map(m => ({ mes: m, ingresos: porMesIng[m] || 0, gastos: porMesGas[m] || 0, resultado: (porMesIng[m] || 0) - (porMesGas[m] || 0) }));
 
-  // Get last 6 months of totals
-  const { data: allIngresos } = await supabase
-    .from('ingresos_mensuales')
-    .select('mes, monto')
-    .order('mes', { ascending: false });
-
-  const porMes: Record<string, number> = {};
-  for (const g of allIngresos || []) {
-    porMes[g.mes] = (porMes[g.mes] || 0) + (g.monto || 0);
+    return NextResponse.json({ mes, categorias: result, totalMes, mesesDisponibles, comparacion });
+  } catch {
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
-
-  // Also get gastos for comparison
-  const { data: allGastos } = await supabase
-    .from('gastos_mensuales')
-    .select('mes, monto')
-    .order('mes', { ascending: false });
-
-  const gastosPorMes: Record<string, number> = {};
-  for (const g of allGastos || []) {
-    gastosPorMes[g.mes] = (gastosPorMes[g.mes] || 0) + (g.monto || 0);
-  }
-
-  // Merge all months
-  const allMeses = [...new Set([...Object.keys(porMes), ...Object.keys(gastosPorMes)])].sort().slice(-6);
-  const comparacion = allMeses.map(m => ({
-    mes: m,
-    ingresos: porMes[m] || 0,
-    gastos: gastosPorMes[m] || 0,
-    resultado: (porMes[m] || 0) - (gastosPorMes[m] || 0),
-  }));
-
-  return NextResponse.json({
-    mes,
-    categorias: result,
-    totalMes,
-    mesesDisponibles,
-    comparacion,
-  });
 }
 
 export async function POST(req: NextRequest) {
-  const { mes, ingresos } = await req.json();
+  try {
+    const { supabase, negocioId } = await requireAuth();
+    const { mes, ingresos } = await req.json();
+    if (!mes || !ingresos) return NextResponse.json({ error: 'mes and ingresos required' }, { status: 400 });
 
-  if (!mes || !ingresos) {
-    return NextResponse.json({ error: 'mes and ingresos required' }, { status: 400 });
-  }
-
-  for (const g of ingresos) {
-    if (g.ingreso_id) {
-      await supabase.from('ingresos_mensuales').update({
-        monto: g.monto || 0,
-        notas: g.notas || '',
-      }).eq('id', g.ingreso_id);
-    } else if (g.monto > 0 || g.notas) {
-      await supabase.from('ingresos_mensuales').insert({
-        ingreso_categoria_id: g.ingreso_categoria_id,
-        mes,
-        monto: g.monto || 0,
-        notas: g.notas || '',
-      });
+    for (const g of ingresos) {
+      if (g.ingreso_id) {
+        await supabase.from('ingresos_mensuales').update({ monto: g.monto || 0, notas: g.notas || '' }).eq('id', g.ingreso_id).eq('negocio_id', negocioId);
+      } else if (g.monto > 0 || g.notas) {
+        await supabase.from('ingresos_mensuales').insert({ ingreso_categoria_id: g.ingreso_categoria_id, mes, monto: g.monto || 0, notas: g.notas || '', negocio_id: negocioId });
+      }
     }
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
-
-  return NextResponse.json({ success: true });
 }
 
 export async function DELETE(req: NextRequest) {
-  const { id } = await req.json();
-  await supabase.from('ingresos_mensuales').delete().eq('id', id);
-  return NextResponse.json({ success: true });
+  try {
+    const { supabase, negocioId } = await requireAuth();
+    const { id } = await req.json();
+    await supabase.from('ingresos_mensuales').delete().eq('id', id).eq('negocio_id', negocioId);
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  }
 }
 
-function getCurrentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
+function getCurrentMonth() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; }

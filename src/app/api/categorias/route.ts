@@ -1,12 +1,18 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { requireAuth } from '@/lib/auth';
 
 export async function GET() {
-  const { data, error } = await supabase
-    .from('categorias')
-    .select('*')
-    .order('nombre');
+  try {
+    const { supabase, negocioId } = await requireAuth();
+    const { data, error } = await supabase
+      .from('categorias')
+      .select('*')
+      .eq('negocio_id', negocioId)
+      .order('nombre');
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(data);
+  } catch {
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  }
 }

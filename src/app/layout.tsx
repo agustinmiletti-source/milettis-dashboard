@@ -9,8 +9,8 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Milettis - Control de Costos",
-  description: "Dashboard de control de costos y márgenes",
+  title: "OpsBite - Operaciones gastronómicas en un solo lugar",
+  description: "Control de costos, ingresos y márgenes para tu negocio gastronómico",
 };
 
 export default function RootLayout({
