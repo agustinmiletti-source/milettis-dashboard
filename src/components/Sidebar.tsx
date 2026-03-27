@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, TrendingUp, Menu, X, LogOut } from 'lucide-react';
-import { useState } from 'react';
+import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, TrendingUp, Menu, X, LogOut, Pencil, Check } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 
 const links = [
@@ -19,12 +19,35 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [negocioNombre, setNegocioNombre] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+
+  useEffect(() => {
+    fetch('/api/negocio')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d?.nombre) setNegocioNombre(d.nombre); })
+      .catch(() => {});
+  }, []);
 
   async function handleLogout() {
     const supabase = createSupabaseBrowser();
     await supabase.auth.signOut();
     router.push('/login');
     router.refresh();
+  }
+
+  async function handleSaveName() {
+    if (!editName.trim()) return;
+    const res = await fetch('/api/negocio', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre: editName.trim() }),
+    });
+    if (res.ok) {
+      setNegocioNombre(editName.trim());
+      setEditing(false);
+    }
   }
 
   return (
@@ -43,7 +66,34 @@ export function Sidebar() {
       <aside className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-gray-200 z-40 transform transition-transform lg:translate-x-0 flex flex-col ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="p-6 border-b border-gray-100">
           <h1 className="text-xl font-bold text-gray-900">🥐 OpsBite</h1>
-          <p className="text-xs text-gray-500 mt-1">Operaciones gastronómicas en un solo lugar</p>
+          {editing ? (
+            <div className="flex items-center gap-1 mt-1">
+              <input
+                type="text"
+                value={editName}
+                onChange={e => setEditName(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleSaveName()}
+                className="text-xs border border-amber-300 rounded px-2 py-1 flex-1 focus:ring-1 focus:ring-amber-500 outline-none"
+                autoFocus
+              />
+              <button onClick={handleSaveName} className="text-amber-600 hover:text-amber-700">
+                <Check size={14} />
+              </button>
+              <button onClick={() => setEditing(false)} className="text-gray-400 hover:text-gray-600">
+                <X size={14} />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 mt-1 group">
+              <p className="text-xs text-gray-500">{negocioNombre || 'Mi Negocio'}</p>
+              <button
+                onClick={() => { setEditName(negocioNombre || ''); setEditing(true); }}
+                className="text-gray-300 hover:text-amber-600 opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <Pencil size={10} />
+              </button>
+            </div>
+          )}
         </div>
         <nav className="p-4 space-y-1 flex-1">
           {links.map(({ href, label, icon: Icon }) => {
