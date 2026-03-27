@@ -48,8 +48,6 @@ export default function DashboardPage() {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [finanzas, setFinanzas] = useState<FinanzasData | null>(null);
   const [periodo, setPeriodo] = useState('semestre');
-  const [setupDone, setSetupDone] = useState(false);
-
   const loadAll = () => {
     fetch('/api/dashboard')
       .then(r => { if (r.ok) return r.json(); return null; })
@@ -62,17 +60,6 @@ export default function DashboardPage() {
   };
 
   useEffect(() => { loadAll(); }, []);
-
-  // Auto-seed when empty (first time user)
-  useEffect(() => {
-    if (data && !setupDone && data.stats.totalInsumos === 0 && data.stats.totalRecetas === 0) {
-      setSetupDone(true);
-      fetch('/api/setup', { method: 'POST' })
-        .then(r => r.json())
-        .then(result => { if (result.message === 'Database seeded successfully') loadAll(); })
-        .catch(() => {});
-    }
-  }, [data, setupDone]);
 
   useEffect(() => {
     fetch(`/api/finanzas?periodo=${periodo}`)
@@ -356,14 +343,6 @@ export default function DashboardPage() {
           </table>
         </div>
       </div>
-
-      {/* Auto-setup message */}
-      {data.stats.totalInsumos === 0 && data.stats.totalRecetas === 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 text-sm text-amber-900 flex items-center gap-3">
-          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-amber-600 shrink-0" />
-          <p className="font-medium">Preparando tu negocio con datos de ejemplo...</p>
-        </div>
-      )}
 
       {/* Tip if no financial data */}
       {!hasFinanzas && data.stats.totalInsumos > 0 && (
