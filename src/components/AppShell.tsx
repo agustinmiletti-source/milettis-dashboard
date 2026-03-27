@@ -9,7 +9,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isPublic = PUBLIC_PATHS.includes(pathname);
 
   if (isPublic) {
-    return <>{children}</>;
+    return <div className="w-full">{children}</div>;
   }
 
   return (
