@@ -68,12 +68,14 @@ export default function DashboardPage() {
     try {
       const res = await fetch('/api/setup', { method: 'POST' });
       const result = await res.json();
-      if (result.message === 'Already seeded') {
-        alert('Los datos de ejemplo ya fueron cargados. Revisá la sección Insumos.');
-      } else {
+      if (res.ok && result.message === 'Database seeded successfully') {
         loadAll();
+      } else {
+        alert('Error al cargar datos: ' + JSON.stringify(result));
       }
-    } catch { /* ignore */ }
+    } catch (e) {
+      alert('Error de conexión: ' + String(e));
+    }
     setSeeding(false);
   };
 
