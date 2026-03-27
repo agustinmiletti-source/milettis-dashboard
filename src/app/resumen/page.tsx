@@ -17,8 +17,8 @@ export default function ResumenPage() {
   const [gastos, setGastos] = useState<GastosResumen | null>(null);
 
   useEffect(() => {
-    fetch('/api/recetas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setRecetas).catch(() => {});
-    fetch('/api/gastos/resumen').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setGastos).catch(() => {});
+    fetch('/api/recetas').then(r => r.ok ? r.json() : []).then(d => setRecetas(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch('/api/gastos/resumen').then(r => r.ok ? r.json() : null).then(d => { if (d && !d.error) setGastos(d); }).catch(() => {});
   }, []);
 
   const costoFijo = gastos?.costoPorUnidad || 0;

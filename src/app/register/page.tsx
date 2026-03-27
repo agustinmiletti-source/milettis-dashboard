@@ -61,9 +61,8 @@ export default function RegisterPage() {
       return;
     }
 
-    // 3. Seed default categories
-    const negocioId = negocio.id;
-    await seedDefaults(supabase, negocioId);
+    // 3. Seed default data (categories, insumos, mezclas, recetas)
+    await fetch('/api/setup', { method: 'POST' });
 
     router.push('/');
     router.refresh();
@@ -139,45 +138,3 @@ export default function RegisterPage() {
   );
 }
 
-async function seedDefaults(supabase: ReturnType<typeof createSupabaseBrowser>, negocioId: number) {
-  // Default insumo categories
-  const catData = [
-    { nombre: 'Harinas y Secos', emoji: '🌾', negocio_id: negocioId },
-    { nombre: 'Lácteos', emoji: '🥛', negocio_id: negocioId },
-    { nombre: 'Huevos', emoji: '🥚', negocio_id: negocioId },
-    { nombre: 'Carnes y Fiambres', emoji: '🍖', negocio_id: negocioId },
-    { nombre: 'Verduras y Frutas', emoji: '🥕', negocio_id: negocioId },
-    { nombre: 'Aceites y Condimentos', emoji: '🫙', negocio_id: negocioId },
-    { nombre: 'Envases', emoji: '📦', negocio_id: negocioId },
-    { nombre: 'Mezclas y Bases', emoji: '🧪', negocio_id: negocioId },
-  ];
-  await supabase.from('categorias').insert(catData);
-
-  // Default gastos categories
-  const gastosData = [
-    { nombre: 'Alquiler', emoji: '🏠', orden: 1, negocio_id: negocioId },
-    { nombre: 'Seguro', emoji: '🛡️', orden: 2, negocio_id: negocioId },
-    { nombre: 'Luz', emoji: '💡', orden: 3, negocio_id: negocioId },
-    { nombre: 'Gas', emoji: '🔥', orden: 4, negocio_id: negocioId },
-    { nombre: 'Agua', emoji: '💧', orden: 5, negocio_id: negocioId },
-    { nombre: 'Internet / Teléfono', emoji: '📶', orden: 6, negocio_id: negocioId },
-    { nombre: 'Sueldos', emoji: '👷', orden: 7, negocio_id: negocioId },
-    { nombre: 'Impuestos / Monotributo', emoji: '🏛️', orden: 8, negocio_id: negocioId },
-    { nombre: 'Mantenimiento / Reparaciones', emoji: '🔧', orden: 9, negocio_id: negocioId },
-    { nombre: 'Transporte / Delivery', emoji: '🚚', orden: 10, negocio_id: negocioId },
-    { nombre: 'Limpieza', emoji: '🧹', orden: 11, negocio_id: negocioId },
-    { nombre: 'Marketing / Publicidad', emoji: '📣', orden: 12, negocio_id: negocioId },
-    { nombre: 'Otros', emoji: '📋', orden: 13, negocio_id: negocioId },
-  ];
-  await supabase.from('gastos_categorias').insert(gastosData);
-
-  // Default ingresos categories
-  const ingresosData = [
-    { nombre: 'Ventas en Local', emoji: '🏪', orden: 1, negocio_id: negocioId },
-    { nombre: 'PedidosYa', emoji: '🟡', orden: 2, negocio_id: negocioId },
-    { nombre: 'Rappi', emoji: '🟠', orden: 3, negocio_id: negocioId },
-    { nombre: 'Ventas por WhatsApp', emoji: '💬', orden: 4, negocio_id: negocioId },
-    { nombre: 'Otros Ingresos', emoji: '📋', orden: 5, negocio_id: negocioId },
-  ];
-  await supabase.from('ingresos_categorias').insert(ingresosData);
-}

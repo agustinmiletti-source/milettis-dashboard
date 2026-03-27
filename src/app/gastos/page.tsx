@@ -60,16 +60,22 @@ export default function GastosPage() {
   const [editedRows, setEditedRows] = useState<Set<number>>(new Set());
 
   const loadData = useCallback(async () => {
-    const [gastosRes, resumenRes] = await Promise.all([
-      fetch(`/api/gastos?mes=${mes}`),
-      fetch(`/api/gastos/resumen?mes=${mes}`),
-    ]);
-    const gastosData = await gastosRes.json();
-    const resumenData = await resumenRes.json();
-    setCategorias(gastosData.categorias || []);
-    setTotalMes(gastosData.totalMes || 0);
-    setResumen(resumenData);
-    setEditedRows(new Set());
+    try {
+      const [gastosRes, resumenRes] = await Promise.all([
+        fetch(`/api/gastos?mes=${mes}`),
+        fetch(`/api/gastos/resumen?mes=${mes}`),
+      ]);
+      if (gastosRes.ok) {
+        const gastosData = await gastosRes.json();
+        setCategorias(gastosData.categorias || []);
+        setTotalMes(gastosData.totalMes || 0);
+      }
+      if (resumenRes.ok) {
+        const resumenData = await resumenRes.json();
+        if (resumenData && !resumenData.error) setResumen(resumenData);
+      }
+      setEditedRows(new Set());
+    } catch { /* ignore */ }
   }, [mes]);
 
   useEffect(() => { loadData(); }, [loadData]);

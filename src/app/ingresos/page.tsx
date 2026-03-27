@@ -67,12 +67,16 @@ export default function IngresosPage() {
   const [editedRows, setEditedRows] = useState<Set<number>>(new Set());
 
   const loadData = useCallback(async () => {
-    const res = await fetch(`/api/ingresos?mes=${mes}`);
-    const data = await res.json();
-    setCategorias(data.categorias || []);
-    setTotalMes(data.totalMes || 0);
-    setComparacion(data.comparacion || []);
-    setEditedRows(new Set());
+    try {
+      const res = await fetch(`/api/ingresos?mes=${mes}`);
+      if (res.ok) {
+        const data = await res.json();
+        setCategorias(data.categorias || []);
+        setTotalMes(data.totalMes || 0);
+        setComparacion(data.comparacion || []);
+      }
+      setEditedRows(new Set());
+    } catch { /* ignore */ }
   }, [mes]);
 
   useEffect(() => { loadData(); }, [loadData]);
