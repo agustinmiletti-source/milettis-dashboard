@@ -50,12 +50,21 @@ export default function DashboardPage() {
   const [periodo, setPeriodo] = useState('semestre');
 
   useEffect(() => {
-    fetch('/api/dashboard').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setData).catch(() => {});
-    fetch('/api/recetas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setRecetas).catch(() => {});
+    fetch('/api/dashboard')
+      .then(r => { if (r.ok) return r.json(); return null; })
+      .then(d => { if (d && !d.error) setData(d); else setData({ sinPrecio: [], desactualizados: [], historial: [], stats: { totalInsumos: 0, totalRecetas: 0, totalMezclas: 0 } }); })
+      .catch(() => setData({ sinPrecio: [], desactualizados: [], historial: [], stats: { totalInsumos: 0, totalRecetas: 0, totalMezclas: 0 } }));
+    fetch('/api/recetas')
+      .then(r => { if (r.ok) return r.json(); return []; })
+      .then(d => setRecetas(Array.isArray(d) ? d : []))
+      .catch(() => setRecetas([]));
   }, []);
 
   useEffect(() => {
-    fetch(`/api/finanzas?periodo=${periodo}`).then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setFinanzas).catch(() => {});
+    fetch(`/api/finanzas?periodo=${periodo}`)
+      .then(r => { if (r.ok) return r.json(); return null; })
+      .then(d => { if (d && !d.error) setFinanzas(d); })
+      .catch(() => {});
   }, [periodo]);
 
   if (!data) return <div className="flex items-center justify-center h-96"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600" /></div>;
