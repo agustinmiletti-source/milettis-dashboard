@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, TrendingUp, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 
 const links = [
@@ -10,6 +10,7 @@ const links = [
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/recetas', label: 'Recetas', icon: BookOpen },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
+  { href: '/ingresos', label: 'Ingresos', icon: TrendingUp },
   { href: '/resumen', label: 'Resumen', icon: BarChart3 },
 ];
 
