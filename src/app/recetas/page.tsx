@@ -1,0 +1,236 @@
+'use client';
+import { useEffect, useState, useCallback } from 'react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp } from 'lucide-react';
+
+interface Ingrediente {
+  id: number; insumo_id: number; cantidad: number; unidad: string;
+  insumo_nombre: string; precio_unitario: number; costo: number;
+}
+
+interface Receta {
+  id: number; nombre: string; costo_envase: number; otros_costos: number;
+  precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number;
+  ingredientes: Ingrediente[]; costo_ingredientes: number; costo_total: number;
+  costo_por_unidad: number; ganancia: number | null; margen: number | null;
+}
+
+interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; unidad: string; }
+
+function fmt(n: number) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n); }
+function fmtDec(n: number) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(n); }
+
+export default function RecetasPage() {
+  const [recetas, setRecetas] = useState<Receta[]>([]);
+  const [insumos, setInsumos] = useState<Insumo[]>([]);
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Receta | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [formMain, setFormMain] = useState({ nombre: '', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+  const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
+
+  const load = useCallback(() => {
+    fetch('/api/recetas').then(r => r.json()).then(setRecetas);
+    fetch('/api/insumos').then(r => r.json()).then(setInsumos);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  function startAdd() {
+    setAdding(true); setEditing(null);
+    setFormMain({ nombre: '', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+    setFormIngs([{ insumo_id: 0, cantidad: 0, unidad: 'g' }]);
+  }
+
+  function startEdit(r: Receta) {
+    setEditing(r); setAdding(false);
+    setFormMain({ nombre: r.nombre, costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia });
+    setFormIngs(r.ingredientes.map(i => ({ insumo_id: i.insumo_id, cantidad: i.cantidad, unidad: i.unidad })));
+  }
+
+  async function handleSave() {
+    const validIngs = formIngs.filter(i => i.insumo_id && i.cantidad > 0);
+    const payload = { ...formMain, ingredientes: validIngs };
+    if (editing) {
+      await fetch('/api/recetas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, ...payload }) });
+    } else {
+      await fetch('/api/recetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    }
+    setEditing(null); setAdding(false); load();
+  }
+
+  async function handleDelete(id: number) {
+    if (!confirm('Eliminar esta receta?')) return;
+    await fetch('/api/recetas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    load();
+  }
+
+  const showForm = editing || adding;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Recetas y Costos</h1>
+          <p className="text-gray-500 text-sm">{recetas.length} recetas cargadas</p>
+        </div>
+        <button onClick={startAdd} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 text-sm font-medium">
+          <Plus size={16} /> Nueva Receta
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={() => { setEditing(null); setAdding(false); }}>
+          <div className="bg-white rounded-xl p-6 w-full max-w-2xl shadow-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">{editing ? 'Editar Receta' : 'Nueva Receta'}</h3>
+              <button onClick={() => { setEditing(null); setAdding(false); }}><X size={20} className="text-gray-400" /></button>
+            </div>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="text-xs font-medium text-gray-500">Nombre del producto</label>
+                  <input value={formMain.nombre} onChange={e => setFormMain({ ...formMain, nombre: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Precio de Venta ($)</label>
+                  <input type="number" value={formMain.precio_venta || ''} onChange={e => setFormMain({ ...formMain, precio_venta: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Unidades que rinde</label>
+                  <input type="number" value={formMain.unidades_rinde || ''} onChange={e => setFormMain({ ...formMain, unidades_rinde: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Costo Envase ($)</label>
+                  <input type="number" value={formMain.costo_envase || ''} onChange={e => setFormMain({ ...formMain, costo_envase: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Otros Costos ($)</label>
+                  <input type="number" value={formMain.otros_costos || ''} onChange={e => setFormMain({ ...formMain, otros_costos: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500">Unidades vendidas/día</label>
+                  <input type="number" value={formMain.unidades_vendidas_dia || ''} onChange={e => setFormMain({ ...formMain, unidades_vendidas_dia: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (hasta 20)</label>
+                {formIngs.map((ing, idx) => (
+                  <div key={idx} className="flex gap-2 mb-2">
+                    <select value={ing.insumo_id} onChange={e => { const n = [...formIngs]; n[idx].insumo_id = Number(e.target.value); setFormIngs(n); }} className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                      <option value="">Seleccionar insumo...</option>
+                      {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                    </select>
+                    <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = Number(e.target.value); setFormIngs(n); }} placeholder="Cantidad" className="w-24 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                    <select value={ing.unidad} onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }} className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                      <option value="g">g</option>
+                      <option value="kg">kg</option>
+                      <option value="ml">ml</option>
+                      <option value="l">l</option>
+                      <option value="u">u</option>
+                    </select>
+                    <button onClick={() => setFormIngs(formIngs.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                  </div>
+                ))}
+                {formIngs.length < 20 && (
+                  <button onClick={() => setFormIngs([...formIngs, { insumo_id: 0, cantidad: 0, unidad: 'g' }])} className="text-sm text-emerald-600 hover:text-emerald-700 font-medium">+ Agregar ingrediente</button>
+                )}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <button onClick={() => { setEditing(null); setAdding(false); }} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+              <button onClick={handleSave} className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">
+                <Save size={16} /> Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Recipe cards */}
+      <div className="space-y-4">
+        {recetas.map(r => {
+          const isExpanded = expanded === r.id;
+          const margenColor = r.margen === null ? 'text-gray-400' : r.margen >= 0.6 ? 'text-green-600' : r.margen >= 0.4 ? 'text-amber-600' : 'text-red-600';
+          const estado = r.margen === null ? '⚪ Sin precio' : r.margen >= 0.6 ? '🟢 Excelente' : r.margen >= 0.4 ? '🟡 Aceptable' : '🔴 Revisar';
+          return (
+            <div key={r.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div className="px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50" onClick={() => setExpanded(isExpanded ? null : r.id)}>
+                <div className="flex items-center gap-4">
+                  <div>
+                    <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
+                    <div className="flex gap-4 text-xs text-gray-500 mt-0.5">
+                      <span>Costo: {fmt(r.costo_por_unidad)}</span>
+                      <span>Venta: {r.precio_venta ? fmt(r.precio_venta) : '-'}</span>
+                      <span className={margenColor}>Margen: {r.margen !== null ? `${(r.margen * 100).toFixed(1)}%` : '-'}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs">{estado}</span>
+                  <div className="flex gap-1">
+                    <button onClick={e => { e.stopPropagation(); startEdit(r); }} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
+                    <button onClick={e => { e.stopPropagation(); handleDelete(r.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                  </div>
+                  {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+                </div>
+              </div>
+
+              {isExpanded && (
+                <div className="border-t border-gray-100 p-4">
+                  <table className="w-full text-sm mb-4">
+                    <thead>
+                      <tr className="text-xs text-gray-500 border-b border-gray-100">
+                        <th className="text-left pb-1.5 font-medium">Ingrediente</th>
+                        <th className="text-right pb-1.5 font-medium">Cantidad</th>
+                        <th className="text-center pb-1.5 font-medium">Unidad</th>
+                        <th className="text-right pb-1.5 font-medium">Precio Unit.</th>
+                        <th className="text-right pb-1.5 font-medium">Costo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.ingredientes.map(ing => (
+                        <tr key={ing.id} className="border-b border-gray-50">
+                          <td className="py-1.5">{ing.insumo_nombre}</td>
+                          <td className="py-1.5 text-right">{ing.cantidad}</td>
+                          <td className="py-1.5 text-center text-gray-500">{ing.unidad}</td>
+                          <td className="py-1.5 text-right text-gray-500">{fmtDec(ing.precio_unitario)}</td>
+                          <td className="py-1.5 text-right font-medium">{fmtDec(ing.costo)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="bg-amber-50 rounded-lg p-3">
+                      <div className="text-xs text-amber-600 font-medium">Costo Ingredientes</div>
+                      <div className="text-lg font-bold text-amber-700">{fmt(r.costo_ingredientes)}</div>
+                    </div>
+                    <div className="bg-gray-50 rounded-lg p-3">
+                      <div className="text-xs text-gray-500 font-medium">Envase + Otros</div>
+                      <div className="text-lg font-bold">{fmt(r.costo_envase + r.otros_costos)}</div>
+                    </div>
+                    <div className="bg-blue-50 rounded-lg p-3">
+                      <div className="text-xs text-blue-600 font-medium">Costo Total</div>
+                      <div className="text-lg font-bold text-blue-700">{fmt(r.costo_total)}</div>
+                    </div>
+                    <div className={`rounded-lg p-3 ${(r.ganancia || 0) >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
+                      <div className={`text-xs font-medium ${(r.ganancia || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>Ganancia</div>
+                      <div className={`text-lg font-bold ${(r.ganancia || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>{r.ganancia !== null ? fmt(r.ganancia) : '-'}</div>
+                    </div>
+                  </div>
+
+                  {r.unidades_rinde > 1 && (
+                    <div className="mt-3 bg-gray-50 rounded-lg p-3 text-sm">
+                      <span className="text-gray-500">Rinde {r.unidades_rinde} unidades</span> — <span className="font-medium">Costo por unidad: {fmt(r.costo_por_unidad)}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
