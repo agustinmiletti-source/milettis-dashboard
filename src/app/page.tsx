@@ -50,14 +50,12 @@ export default function DashboardPage() {
   const [periodo, setPeriodo] = useState('semestre');
 
   useEffect(() => {
-    fetch('/api/seed', { method: 'POST' }).then(() => {
-      fetch('/api/dashboard').then(r => r.json()).then(setData);
-      fetch('/api/recetas').then(r => r.json()).then(setRecetas);
-    });
+    fetch('/api/dashboard').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setData).catch(() => {});
+    fetch('/api/recetas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setRecetas).catch(() => {});
   }, []);
 
   useEffect(() => {
-    fetch(`/api/finanzas?periodo=${periodo}`).then(r => r.json()).then(setFinanzas);
+    fetch(`/api/finanzas?periodo=${periodo}`).then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setFinanzas).catch(() => {});
   }, [periodo]);
 
   if (!data) return <div className="flex items-center justify-center h-96"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600" /></div>;

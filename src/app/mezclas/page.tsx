@@ -18,8 +18,8 @@ export default function MezclasPage() {
   const [formComps, setFormComps] = useState<{ insumo_id: number; gramos: number }[]>([]);
 
   const load = useCallback(() => {
-    fetch('/api/mezclas').then(r => r.json()).then(d => { setMezclas(d.mezclas); setComponentes(d.componentes); });
-    fetch('/api/insumos').then(r => r.json()).then(d => setInsumos(d.filter((i: Insumo) => !i.es_mezcla)));
+    fetch('/api/mezclas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(d => { setMezclas(d.mezclas); setComponentes(d.componentes); }).catch(() => {});
+    fetch('/api/insumos').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(d => setInsumos(d.filter((i: Insumo) => !i.es_mezcla))).catch(() => {});
   }, []);
 
   useEffect(() => { load(); }, [load]);

@@ -23,8 +23,8 @@ export default function InsumosPage() {
   const [form, setForm] = useState({ nombre: '', categoria_id: 0, presentacion: '', cantidad: 1, unidad: 'g', precio_presentacion: 0, proveedor: '', notas: '' });
 
   const load = useCallback(() => {
-    fetch('/api/insumos').then(r => r.json()).then(setInsumos);
-    fetch('/api/categorias').then(r => r.json()).then(setCategorias);
+    fetch('/api/insumos').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setInsumos).catch(() => {});
+    fetch('/api/categorias').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setCategorias).catch(() => {});
   }, []);
 
   useEffect(() => { load(); }, [load]);

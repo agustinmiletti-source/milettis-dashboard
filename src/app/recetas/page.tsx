@@ -32,9 +32,9 @@ export default function RecetasPage() {
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
 
   const load = useCallback(() => {
-    fetch('/api/recetas').then(r => r.json()).then(setRecetas);
-    fetch('/api/insumos').then(r => r.json()).then(setInsumos);
-    fetch('/api/gastos/resumen').then(r => r.json()).then(setGastos);
+    fetch('/api/recetas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setRecetas).catch(() => {});
+    fetch('/api/insumos').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setInsumos).catch(() => {});
+    fetch('/api/gastos/resumen').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setGastos).catch(() => {});
   }, []);
 
   useEffect(() => { load(); }, [load]);
