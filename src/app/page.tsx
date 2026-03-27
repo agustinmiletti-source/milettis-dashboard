@@ -48,7 +48,7 @@ export default function DashboardPage() {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [finanzas, setFinanzas] = useState<FinanzasData | null>(null);
   const [periodo, setPeriodo] = useState('semestre');
-  const [seeding, setSeeding] = useState(false);
+  const [setupDone, setSetupDone] = useState(false);
 
   const loadAll = () => {
     fetch('/api/dashboard')
@@ -63,21 +63,16 @@ export default function DashboardPage() {
 
   useEffect(() => { loadAll(); }, []);
 
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      const res = await fetch('/api/setup', { method: 'POST' });
-      const result = await res.json();
-      if (res.ok && result.message === 'Database seeded successfully') {
-        loadAll();
-      } else {
-        alert('Error al cargar datos: ' + JSON.stringify(result));
-      }
-    } catch (e) {
-      alert('Error de conexión: ' + String(e));
+  // Auto-seed when empty (first time user)
+  useEffect(() => {
+    if (data && !setupDone && data.stats.totalInsumos === 0 && data.stats.totalRecetas === 0) {
+      setSetupDone(true);
+      fetch('/api/setup', { method: 'POST' })
+        .then(r => r.json())
+        .then(result => { if (result.message === 'Database seeded successfully') loadAll(); })
+        .catch(() => {});
     }
-    setSeeding(false);
-  };
+  }, [data, setupDone]);
 
   useEffect(() => {
     fetch(`/api/finanzas?periodo=${periodo}`)
@@ -362,18 +357,11 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Seed button if no data */}
+      {/* Auto-setup message */}
       {data.stats.totalInsumos === 0 && data.stats.totalRecetas === 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 text-sm text-amber-900">
-          <p className="font-semibold mb-2 text-base">Tu negocio todavía no tiene datos cargados</p>
-          <p className="mb-3">Cargá los insumos, mezclas y recetas de ejemplo para empezar a usar OpsBite. Despues podés modificarlos o agregar los tuyos.</p>
-          <button
-            onClick={handleSeed}
-            disabled={seeding}
-            className="bg-amber-600 hover:bg-amber-700 text-white font-medium px-5 py-2.5 rounded-lg transition disabled:opacity-50"
-          >
-            {seeding ? 'Cargando datos de ejemplo...' : 'Cargar datos de ejemplo'}
-          </button>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 text-sm text-amber-900 flex items-center gap-3">
+          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-amber-600 shrink-0" />
+          <p className="font-medium">Preparando tu negocio con datos de ejemplo...</p>
         </div>
       )}
 

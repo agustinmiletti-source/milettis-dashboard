@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const [nombreNegocio, setNombreNegocio] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const router = useRouter();
 
   async function handleRegister(e: React.FormEvent) {
@@ -44,35 +45,51 @@ export default function RegisterPage() {
     if (!authData.session) {
       setError('');
       setLoading(false);
-      alert('Te enviamos un email de confirmación. Revisá tu bandeja de entrada y después iniciá sesión.');
-      router.push('/login');
+      setShowConfirmation(true);
       return;
     }
 
-    // 2. Create negocio
-    const { data: negocio, error: negError } = await supabase.from('negocios').insert({
-      nombre: nombreNegocio || 'Mi Negocio',
-      owner_id: authData.user.id,
-    }).select().single();
-
-    if (negError) {
-      setError('Error al crear el negocio: ' + negError.message);
-      setLoading(false);
-      return;
-    }
-
-    // 3. Seed default data (categories, insumos, mezclas, recetas)
-    await fetch('/api/setup', { method: 'POST' });
-
+    // 2. Redirect to dashboard - auto-setup happens there
     router.push('/');
     router.refresh();
+  }
+
+  if (showConfirmation) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold text-gray-900 mb-2">🥐 OpsBite</h1>
+          </div>
+          <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
+            <div className="text-5xl mb-4">📧</div>
+            <h2 className="text-xl font-semibold text-gray-900 mb-3">Revisá tu email</h2>
+            <p className="text-gray-600 mb-2">
+              Te enviamos un enlace de confirmación a <strong>{email}</strong>
+            </p>
+            <p className="text-gray-500 text-sm mb-6">
+              Hacé click en el enlace del email para activar tu cuenta. Después volvé a iniciar sesión.
+            </p>
+            <Link
+              href="/login"
+              className="inline-block bg-amber-600 hover:bg-amber-700 text-white font-medium px-6 py-2.5 rounded-lg transition"
+            >
+              Ir a Iniciar Sesión
+            </Link>
+            <p className="text-xs text-gray-400 mt-4">
+              ¿No recibiste el email? Revisá tu carpeta de spam.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">OpsBite</h1>
+          <h1 className="text-4xl font-bold text-gray-900 mb-2">🥐 OpsBite</h1>
           <p className="text-gray-500">Operaciones gastronómicas en un solo lugar</p>
         </div>
 
