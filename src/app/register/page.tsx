@@ -74,10 +74,15 @@ export default function RegisterPage() {
       });
       const setupData = await setupRes.json();
       if (!setupRes.ok) {
-        console.error('Setup error:', setupData);
+        // Show error to user for debugging
+        setLoading(false);
+        setError(`Error al configurar: ${JSON.stringify(setupData)}`);
+        return;
       }
     } catch (err) {
-      console.error('Setup fetch error:', err);
+      setLoading(false);
+      setError(`Error de conexion: ${String(err)}`);
+      return;
     }
 
     // Step 4: Done!
