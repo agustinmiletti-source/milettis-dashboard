@@ -5,29 +5,48 @@ export async function POST() {
   try {
     const { supabase, negocioId } = await requireAuth();
 
-    // Check if already seeded
-    const { data: existingCats } = await supabase.from('categorias').select('id').eq('negocio_id', negocioId).limit(1);
-    if (existingCats && existingCats.length > 0) {
+    // Check if insumos already exist (not just categories)
+    const { data: existingInsumos } = await supabase.from('insumos').select('id').eq('negocio_id', negocioId).limit(1);
+    if (existingInsumos && existingInsumos.length > 0) {
       return NextResponse.json({ message: 'Already seeded' });
     }
 
-    // Seed categories
-    const catData = [
-      { nombre: 'Harinas y Secos', emoji: '🌾', negocio_id: negocioId },
-      { nombre: 'Lácteos', emoji: '🥛', negocio_id: negocioId },
-      { nombre: 'Huevos', emoji: '🥚', negocio_id: negocioId },
-      { nombre: 'Carnes y Fiambres', emoji: '🍖', negocio_id: negocioId },
-      { nombre: 'Verduras y Frutas', emoji: '🥕', negocio_id: negocioId },
-      { nombre: 'Aceites y Condimentos', emoji: '🫙', negocio_id: negocioId },
-      { nombre: 'Envases', emoji: '📦', negocio_id: negocioId },
-      { nombre: 'Mezclas y Bases', emoji: '🧪', negocio_id: negocioId },
+    // Get or create categories
+    const catNames = [
+      { nombre: 'Harinas y Secos', emoji: '🌾' },
+      { nombre: 'Lácteos', emoji: '🥛' },
+      { nombre: 'Huevos', emoji: '🥚' },
+      { nombre: 'Carnes y Fiambres', emoji: '🍖' },
+      { nombre: 'Verduras y Frutas', emoji: '🥕' },
+      { nombre: 'Aceites y Condimentos', emoji: '🫙' },
+      { nombre: 'Envases', emoji: '📦' },
+      { nombre: 'Mezclas y Bases', emoji: '🧪' },
     ];
 
-    const { data: cats, error: catError } = await supabase.from('categorias').insert(catData).select();
-    if (catError) return NextResponse.json({ error: 'Error creating categories', details: catError }, { status: 500 });
-
+    const { data: existingCats } = await supabase.from('categorias').select('*').eq('negocio_id', negocioId);
     const catMap: Record<string, number> = {};
-    for (const c of cats!) catMap[c.nombre] = c.id;
+
+    if (existingCats && existingCats.length > 0) {
+      // Use existing categories
+      for (const c of existingCats) catMap[c.nombre] = c.id;
+    } else {
+      // Create categories
+      const { data: cats, error: catError } = await supabase.from('categorias')
+        .insert(catNames.map(c => ({ ...c, negocio_id: negocioId })))
+        .select();
+      if (catError) return NextResponse.json({ error: 'Error creating categories', details: catError }, { status: 500 });
+      for (const c of cats!) catMap[c.nombre] = c.id;
+    }
+
+    // Check we have all needed categories
+    for (const cn of catNames) {
+      if (!catMap[cn.nombre]) {
+        const { data: newCat } = await supabase.from('categorias')
+          .insert({ nombre: cn.nombre, emoji: cn.emoji, negocio_id: negocioId })
+          .select().single();
+        if (newCat) catMap[cn.nombre] = newCat.id;
+      }
+    }
 
     // Seed insumos
     const insumosData: [string, string, string, number, string, number][] = [
@@ -190,40 +209,44 @@ export async function POST() {
       }
     }
 
-    // Seed default gastos categories
-    const gastosData = [
-      { nombre: 'Alquiler', emoji: '🏠', orden: 1, negocio_id: negocioId },
-      { nombre: 'Seguro', emoji: '🛡️', orden: 2, negocio_id: negocioId },
-      { nombre: 'Luz', emoji: '💡', orden: 3, negocio_id: negocioId },
-      { nombre: 'Gas', emoji: '🔥', orden: 4, negocio_id: negocioId },
-      { nombre: 'Agua', emoji: '💧', orden: 5, negocio_id: negocioId },
-      { nombre: 'Internet / Teléfono', emoji: '📶', orden: 6, negocio_id: negocioId },
-      { nombre: 'Sueldos', emoji: '👷', orden: 7, negocio_id: negocioId },
-      { nombre: 'Impuestos / Monotributo', emoji: '🏛️', orden: 8, negocio_id: negocioId },
-      { nombre: 'Mantenimiento / Reparaciones', emoji: '🔧', orden: 9, negocio_id: negocioId },
-      { nombre: 'Transporte / Delivery', emoji: '🚚', orden: 10, negocio_id: negocioId },
-      { nombre: 'Limpieza', emoji: '🧹', orden: 11, negocio_id: negocioId },
-      { nombre: 'Marketing / Publicidad', emoji: '📣', orden: 12, negocio_id: negocioId },
-      { nombre: 'Otros', emoji: '📋', orden: 13, negocio_id: negocioId },
-    ];
-    await supabase.from('gastos_categorias').insert(gastosData);
+    // Seed default gastos categories (only if missing)
+    const { data: existingGastosCats } = await supabase.from('gastos_categorias').select('id').eq('negocio_id', negocioId).limit(1);
+    if (!existingGastosCats || existingGastosCats.length === 0) {
+      await supabase.from('gastos_categorias').insert([
+        { nombre: 'Alquiler', emoji: '🏠', orden: 1, negocio_id: negocioId },
+        { nombre: 'Seguro', emoji: '🛡️', orden: 2, negocio_id: negocioId },
+        { nombre: 'Luz', emoji: '💡', orden: 3, negocio_id: negocioId },
+        { nombre: 'Gas', emoji: '🔥', orden: 4, negocio_id: negocioId },
+        { nombre: 'Agua', emoji: '💧', orden: 5, negocio_id: negocioId },
+        { nombre: 'Internet / Teléfono', emoji: '📶', orden: 6, negocio_id: negocioId },
+        { nombre: 'Sueldos', emoji: '👷', orden: 7, negocio_id: negocioId },
+        { nombre: 'Impuestos / Monotributo', emoji: '🏛️', orden: 8, negocio_id: negocioId },
+        { nombre: 'Mantenimiento / Reparaciones', emoji: '🔧', orden: 9, negocio_id: negocioId },
+        { nombre: 'Transporte / Delivery', emoji: '🚚', orden: 10, negocio_id: negocioId },
+        { nombre: 'Limpieza', emoji: '🧹', orden: 11, negocio_id: negocioId },
+        { nombre: 'Marketing / Publicidad', emoji: '📣', orden: 12, negocio_id: negocioId },
+        { nombre: 'Otros', emoji: '📋', orden: 13, negocio_id: negocioId },
+      ]);
+    }
 
-    // Seed default ingresos categories
-    const ingresosData = [
-      { nombre: 'Ventas en Local', emoji: '🏪', orden: 1, negocio_id: negocioId },
-      { nombre: 'PedidosYa', emoji: '🟡', orden: 2, negocio_id: negocioId },
-      { nombre: 'Rappi', emoji: '🟠', orden: 3, negocio_id: negocioId },
-      { nombre: 'Ventas por WhatsApp', emoji: '💬', orden: 4, negocio_id: negocioId },
-      { nombre: 'Otros Ingresos', emoji: '📋', orden: 5, negocio_id: negocioId },
-    ];
-    await supabase.from('ingresos_categorias').insert(ingresosData);
+    // Seed default ingresos categories (only if missing)
+    const { data: existingIngresosCats } = await supabase.from('ingresos_categorias').select('id').eq('negocio_id', negocioId).limit(1);
+    if (!existingIngresosCats || existingIngresosCats.length === 0) {
+      await supabase.from('ingresos_categorias').insert([
+        { nombre: 'Ventas en Local', emoji: '🏪', orden: 1, negocio_id: negocioId },
+        { nombre: 'PedidosYa', emoji: '🟡', orden: 2, negocio_id: negocioId },
+        { nombre: 'Rappi', emoji: '🟠', orden: 3, negocio_id: negocioId },
+        { nombre: 'Ventas por WhatsApp', emoji: '💬', orden: 4, negocio_id: negocioId },
+        { nombre: 'Otros Ingresos', emoji: '📋', orden: 5, negocio_id: negocioId },
+      ]);
+    }
 
     return NextResponse.json({
       message: 'Database seeded successfully',
-      stats: { categorias: catData.length, insumos: insumosData.length + 1, recetas: recetasData.length, gastos_categorias: gastosData.length, ingresos_categorias: ingresosData.length }
+      stats: { categorias: Object.keys(catMap).length, insumos: insumosData.length + 1, recetas: recetasData.length }
     });
-  } catch {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  } catch (e) {
+    return NextResponse.json({ error: 'Not authenticated', details: String(e) }, { status: 401 });
   }
 }
 
