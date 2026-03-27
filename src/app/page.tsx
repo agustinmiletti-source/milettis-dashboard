@@ -48,8 +48,9 @@ export default function DashboardPage() {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [finanzas, setFinanzas] = useState<FinanzasData | null>(null);
   const [periodo, setPeriodo] = useState('semestre');
+  const [seeding, setSeeding] = useState(false);
 
-  useEffect(() => {
+  const loadAll = () => {
     fetch('/api/dashboard')
       .then(r => { if (r.ok) return r.json(); return null; })
       .then(d => { if (d && !d.error) setData(d); else setData({ sinPrecio: [], desactualizados: [], historial: [], stats: { totalInsumos: 0, totalRecetas: 0, totalMezclas: 0 } }); })
@@ -58,7 +59,23 @@ export default function DashboardPage() {
       .then(r => { if (r.ok) return r.json(); return []; })
       .then(d => setRecetas(Array.isArray(d) ? d : []))
       .catch(() => setRecetas([]));
-  }, []);
+  };
+
+  useEffect(() => { loadAll(); }, []);
+
+  const handleSeed = async () => {
+    setSeeding(true);
+    try {
+      const res = await fetch('/api/setup', { method: 'POST' });
+      const result = await res.json();
+      if (result.message === 'Already seeded') {
+        alert('Los datos de ejemplo ya fueron cargados. Revisá la sección Insumos.');
+      } else {
+        loadAll();
+      }
+    } catch { /* ignore */ }
+    setSeeding(false);
+  };
 
   useEffect(() => {
     fetch(`/api/finanzas?periodo=${periodo}`)
@@ -343,8 +360,23 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Seed button if no data */}
+      {data.stats.totalInsumos === 0 && data.stats.totalRecetas === 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 text-sm text-amber-900">
+          <p className="font-semibold mb-2 text-base">Tu negocio todavía no tiene datos cargados</p>
+          <p className="mb-3">Cargá los insumos, mezclas y recetas de ejemplo para empezar a usar OpsBite. Despues podés modificarlos o agregar los tuyos.</p>
+          <button
+            onClick={handleSeed}
+            disabled={seeding}
+            className="bg-amber-600 hover:bg-amber-700 text-white font-medium px-5 py-2.5 rounded-lg transition disabled:opacity-50"
+          >
+            {seeding ? 'Cargando datos de ejemplo...' : 'Cargar datos de ejemplo'}
+          </button>
+        </div>
+      )}
+
       {/* Tip if no financial data */}
-      {!hasFinanzas && (
+      {!hasFinanzas && data.stats.totalInsumos > 0 && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
           <p className="font-semibold mb-1">Cargá tus datos financieros</p>
           <p>Andá a <strong>Gastos</strong> e <strong>Ingresos</strong> en el menú para cargar los montos mensuales. Una vez cargados, vas a ver gráficos de Ingresos vs Gastos, distribución por categoría, y evolución del resultado neto.</p>
