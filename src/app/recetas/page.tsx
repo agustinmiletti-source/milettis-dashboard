@@ -16,12 +16,15 @@ interface Receta {
 
 interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; unidad: string; }
 
+interface GastosResumen { totalGastos: number; totalUnidadesMes: number; costoPorUnidad: number; }
+
 function fmt(n: number) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n); }
 function fmtDec(n: number) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(n); }
 
 export default function RecetasPage() {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [insumos, setInsumos] = useState<Insumo[]>([]);
+  const [gastos, setGastos] = useState<GastosResumen | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Receta | null>(null);
   const [adding, setAdding] = useState(false);
@@ -31,6 +34,7 @@ export default function RecetasPage() {
   const load = useCallback(() => {
     fetch('/api/recetas').then(r => r.json()).then(setRecetas);
     fetch('/api/insumos').then(r => r.json()).then(setInsumos);
+    fetch('/api/gastos/resumen').then(r => r.json()).then(setGastos);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -176,7 +180,12 @@ export default function RecetasPage() {
                 </div>
               </div>
 
-              {isExpanded && (
+              {isExpanded && (() => {
+                const costoFijo = gastos?.costoPorUnidad || 0;
+                const costoRealTotal = r.costo_por_unidad + costoFijo;
+                const gananciaReal = r.precio_venta ? r.precio_venta - costoRealTotal : null;
+                const margenReal = r.precio_venta ? (r.precio_venta - costoRealTotal) / r.precio_venta : null;
+                return (
                 <div className="border-t border-gray-100 p-4">
                   <table className="w-full text-sm mb-4">
                     <thead>
@@ -201,7 +210,7 @@ export default function RecetasPage() {
                     </tbody>
                   </table>
 
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div className="bg-amber-50 rounded-lg p-3">
                       <div className="text-xs text-amber-600 font-medium">Costo Ingredientes</div>
                       <div className="text-lg font-bold text-amber-700">{fmt(r.costo_ingredientes)}</div>
@@ -210,13 +219,20 @@ export default function RecetasPage() {
                       <div className="text-xs text-gray-500 font-medium">Envase + Otros</div>
                       <div className="text-lg font-bold">{fmt(r.costo_envase + r.otros_costos)}</div>
                     </div>
-                    <div className="bg-blue-50 rounded-lg p-3">
-                      <div className="text-xs text-blue-600 font-medium">Costo Total</div>
-                      <div className="text-lg font-bold text-blue-700">{fmt(r.costo_total)}</div>
+                    <div className="bg-purple-50 rounded-lg p-3">
+                      <div className="text-xs text-purple-600 font-medium">Gastos Fijos/u</div>
+                      <div className="text-lg font-bold text-purple-700">{costoFijo > 0 ? fmt(costoFijo) : '—'}</div>
                     </div>
-                    <div className={`rounded-lg p-3 ${(r.ganancia || 0) >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
-                      <div className={`text-xs font-medium ${(r.ganancia || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>Ganancia</div>
-                      <div className={`text-lg font-bold ${(r.ganancia || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>{r.ganancia !== null ? fmt(r.ganancia) : '-'}</div>
+                    <div className="bg-blue-50 rounded-lg p-3">
+                      <div className="text-xs text-blue-600 font-medium">Costo Real Total</div>
+                      <div className="text-lg font-bold text-blue-700">{fmt(costoFijo > 0 ? costoRealTotal : r.costo_por_unidad)}</div>
+                    </div>
+                    <div className={`rounded-lg p-3 ${(gananciaReal || 0) >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
+                      <div className={`text-xs font-medium ${(gananciaReal || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>Ganancia Real</div>
+                      <div className={`text-lg font-bold ${(gananciaReal || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                        {gananciaReal !== null ? fmt(gananciaReal) : '-'}
+                        {margenReal !== null && <span className="text-xs ml-1">({(margenReal * 100).toFixed(1)}%)</span>}
+                      </div>
                     </div>
                   </div>
 
@@ -225,8 +241,15 @@ export default function RecetasPage() {
                       <span className="text-gray-500">Rinde {r.unidades_rinde} unidades</span> — <span className="font-medium">Costo por unidad: {fmt(r.costo_por_unidad)}</span>
                     </div>
                   )}
+
+                  {costoFijo > 0 && (
+                    <div className="mt-2 bg-purple-50 border border-purple-100 rounded-lg p-3 text-xs text-purple-700">
+                      💡 El costo real incluye {fmt(costoFijo)} de gastos fijos por unidad (total gastos mes ÷ unidades producidas)
+                    </div>
+                  )}
                 </div>
-              )}
+                );
+              })()}
             </div>
           );
         })}
