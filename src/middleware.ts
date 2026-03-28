@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/register', '/auth/callback'];
+const PUBLIC_PATHS = ['/login', '/register', '/auth/callback', '/forgot-password', '/reset-password'];
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -37,7 +37,8 @@ export async function middleware(request: NextRequest) {
   }
 
   // If logged in and trying to access login/register, redirect to dashboard
-  if (user && isPublicPath) {
+  // Exception: /reset-password needs the user to be logged in (recovery session)
+  if (user && isPublicPath && !request.nextUrl.pathname.startsWith('/reset-password')) {
     const url = request.nextUrl.clone();
     url.pathname = '/';
     return NextResponse.redirect(url);

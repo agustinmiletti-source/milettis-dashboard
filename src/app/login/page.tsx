@@ -68,6 +68,12 @@ export default function LoginPage() {
               <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700">{error}</div>
             )}
 
+            <div className="text-right">
+              <Link href="/forgot-password" className="text-xs text-gray-400 hover:text-amber-600 transition">
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </div>
+
             <button
               type="submit"
               disabled={loading}

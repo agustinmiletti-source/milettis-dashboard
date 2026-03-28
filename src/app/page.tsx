@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from 'recharts';
 import { AlertTriangle, Package, FlaskConical, BookOpen, TrendingUp, TrendingDown, DollarSign, Wallet, ArrowUpDown } from 'lucide-react';
+import { Onboarding } from '@/components/Onboarding';
 
 interface DashboardData {
   sinPrecio: { nombre: string; updated_at: string }[];
@@ -48,6 +49,20 @@ export default function DashboardPage() {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [finanzas, setFinanzas] = useState<FinanzasData | null>(null);
   const [periodo, setPeriodo] = useState('semestre');
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/onboarding')
+      .then(r => r.ok ? r.json() : { done: true })
+      .then(d => { if (!d.done) setShowOnboarding(true); })
+      .catch(() => {});
+  }, []);
+
+  function handleOnboardingComplete() {
+    setShowOnboarding(false);
+    fetch('/api/onboarding', { method: 'POST' }).catch(() => {});
+  }
+
   const loadAll = () => {
     fetch('/api/dashboard')
       .then(r => { if (r.ok) return r.json(); return null; })
@@ -94,6 +109,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {showOnboarding && <Onboarding onComplete={handleOnboardingComplete} />}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>

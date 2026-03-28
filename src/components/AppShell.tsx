@@ -2,7 +2,7 @@
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 
-const PUBLIC_PATHS = ['/login', '/register'];
+const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
