@@ -1,6 +1,7 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Toaster } from 'sonner';
 
 const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
@@ -12,7 +13,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isPublic) {
     return (
       <div className="w-full">
-        {children}
+        <ErrorBoundary>{children}</ErrorBoundary>
         <Toaster position="bottom-right" richColors />
       </div>
     );
@@ -22,7 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <Sidebar />
       <main className="flex-1 p-4 sm:p-6 lg:ml-64 max-w-full overflow-x-hidden">
-        {children}
+        <ErrorBoundary>{children}</ErrorBoundary>
       </main>
       <Toaster position="bottom-right" richColors />
     </>
