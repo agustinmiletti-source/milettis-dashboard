@@ -20,7 +20,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex bg-gray-50">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+      </head>
+      <body className="min-h-full flex flex-col w-full bg-gray-50 overflow-x-hidden">
         <AppShell>{children}</AppShell>
       </body>
     </html>

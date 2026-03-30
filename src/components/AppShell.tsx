@@ -21,7 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Sidebar />
-      <main className="flex-1 ml-64 p-6 max-w-full overflow-x-hidden">
+      <main className="flex-1 p-4 sm:p-6 lg:ml-64 max-w-full overflow-x-hidden">
         {children}
       </main>
       <Toaster position="bottom-right" richColors />
