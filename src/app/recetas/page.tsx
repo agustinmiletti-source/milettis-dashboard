@@ -2,6 +2,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
+import { RecetaSchema } from '@/lib/validation';
+import { useFormValidation } from '@/hooks/useFormValidation';
 
 interface Ingrediente {
   id: number; insumo_id: number; cantidad: number; unidad: string;
@@ -31,6 +33,7 @@ export default function RecetasPage() {
   const [adding, setAdding] = useState(false);
   const [formMain, setFormMain] = useState({ nombre: '', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
+  const { errors, validate } = useFormValidation(RecetaSchema);
 
   const load = useCallback(() => {
     fetch('/api/recetas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setRecetas).catch(() => {});
@@ -54,14 +57,27 @@ export default function RecetasPage() {
 
   async function handleSave() {
     try {
-      const isEdit = !!editing;
       const validIngs = formIngs.filter(i => i.insumo_id && i.cantidad > 0);
       const payload = { ...formMain, ingredientes: validIngs };
-      if (isEdit) {
-        await fetch('/api/recetas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing!.id, ...payload }) });
-      } else {
-        await fetch('/api/recetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!validate(payload)) return;
+
+      const isEdit = !!editing;
+      const res = await fetch('/api/recetas', {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(isEdit ? { id: editing!.id, ...payload } : payload)
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        if (data.fieldErrors) {
+          toast.error('Revisa los errores marcados');
+        } else {
+          toast.error(data.error || 'Error al guardar');
+        }
+        return;
       }
+
       setEditing(null); setAdding(false); load();
       toast.success(isEdit ? 'Receta actualizada' : 'Receta creada');
     } catch {

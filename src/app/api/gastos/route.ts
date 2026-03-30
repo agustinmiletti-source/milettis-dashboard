@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
+import { GastoSchema } from '@/lib/validation';
 
 export async function GET(req: NextRequest) {
   try {

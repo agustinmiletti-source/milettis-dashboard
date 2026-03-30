@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { getPrecioUnitario, Insumo } from '@/lib/db';
+import { MezclaSchema } from '@/lib/validation';
 
 export async function GET() {
   try {

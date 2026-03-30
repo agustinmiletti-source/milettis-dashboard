@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { getPrecioUnitario, Insumo } from '@/lib/db';
+import { RecetaSchema } from '@/lib/validation';
 
 export async function GET() {
   try {
@@ -55,6 +56,20 @@ export async function PUT(req: NextRequest) {
   try {
     const { supabase, negocioId } = await requireAuth();
     const body = await req.json();
+
+    // Validación Zod
+    const { id, ...dataToValidate } = body;
+    const validation = RecetaSchema.safeParse(dataToValidate);
+    if (!validation.success) {
+      const fieldErrors = validation.error.flatten().fieldErrors;
+      const errorMap = Object.fromEntries(
+        Object.entries(fieldErrors).map(([key, messages]) => [
+          key,
+          messages?.[0] || "Error en validación"
+        ])
+      );
+      return NextResponse.json({ fieldErrors: errorMap }, { status: 400 });
+    }
     const { error } = await supabase.from('recetas').update({
       nombre: body.nombre, costo_envase: body.costo_envase || 0, otros_costos: body.otros_costos || 0,
       precio_venta: body.precio_venta || 0, unidades_rinde: body.unidades_rinde || 1,

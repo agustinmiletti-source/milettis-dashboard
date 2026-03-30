@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { getPrecioUnitario, Insumo } from '@/lib/db';
+import { InsumoSchema } from '@/lib/validation';
 
 export async function GET() {
   try {
@@ -31,6 +32,20 @@ export async function POST(req: NextRequest) {
   try {
     const { supabase, negocioId } = await requireAuth();
     const body = await req.json();
+
+    // Validación con Zod
+    const validation = InsumoSchema.safeParse(body);
+    if (!validation.success) {
+      const fieldErrors = validation.error.flatten().fieldErrors;
+      const errorMap = Object.fromEntries(
+        Object.entries(fieldErrors).map(([key, messages]) => [
+          key,
+          messages?.[0] || "Error en validación"
+        ])
+      );
+      return NextResponse.json({ fieldErrors: errorMap }, { status: 400 });
+    }
+
     const { data, error } = await supabase.from('insumos').insert({
       categoria_id: body.categoria_id, nombre: body.nombre,
       presentacion: body.presentacion || '', cantidad: body.cantidad || 1,
@@ -50,6 +65,21 @@ export async function PUT(req: NextRequest) {
   try {
     const { supabase, negocioId } = await requireAuth();
     const body = await req.json();
+
+    // Validación con Zod (sin el id)
+    const { id, ...dataToValidate } = body;
+    const validation = InsumoSchema.safeParse(dataToValidate);
+    if (!validation.success) {
+      const fieldErrors = validation.error.flatten().fieldErrors;
+      const errorMap = Object.fromEntries(
+        Object.entries(fieldErrors).map(([key, messages]) => [
+          key,
+          messages?.[0] || "Error en validación"
+        ])
+      );
+      return NextResponse.json({ fieldErrors: errorMap }, { status: 400 });
+    }
+
     const { data: old } = await supabase.from('insumos').select('*').eq('id', body.id).eq('negocio_id', negocioId).single();
     if (!old) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

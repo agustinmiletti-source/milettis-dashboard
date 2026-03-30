@@ -2,6 +2,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2, Search, X, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { InsumoSchema } from '@/lib/validation';
+import { useFormValidation } from '@/hooks/useFormValidation';
+import { ValidatedInput } from '@/components/ValidatedInput';
 
 interface Insumo {
   id: number; nombre: string; categoria_id: number; categoria_nombre: string;
@@ -22,6 +25,7 @@ export default function InsumosPage() {
   const [editing, setEditing] = useState<Insumo | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ nombre: '', categoria_id: 0, presentacion: '', cantidad: 1, unidad: 'g', precio_presentacion: 0, proveedor: '', notas: '' });
+  const { errors, validate, clearError } = useFormValidation(InsumoSchema);
 
   const load = useCallback(() => {
     fetch('/api/insumos').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setInsumos).catch(() => {});
@@ -44,13 +48,26 @@ export default function InsumosPage() {
   }, {});
 
   async function handleSave() {
+    if (!validate(form)) return;
+
     try {
       const isEdit = !!editing;
-      if (isEdit) {
-        await fetch('/api/insumos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing!.id, ...form }) });
-      } else {
-        await fetch('/api/insumos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      const res = await fetch('/api/insumos', {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(isEdit ? { id: editing!.id, ...form } : form)
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        if (data.fieldErrors) {
+          toast.error('Revisa los errores marcados');
+        } else {
+          toast.error(data.error || 'Error al guardar');
+        }
+        return;
       }
+
       setEditing(null);
       setAdding(false);
       load();
@@ -118,44 +135,83 @@ export default function InsumosPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="text-xs font-medium text-gray-500">Nombre</label>
-                <input value={form.nombre} onChange={e => setForm({ ...form, nombre: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                <ValidatedInput
+                  label="Nombre"
+                  value={form.nombre}
+                  onChange={e => { setForm({ ...form, nombre: e.target.value }); clearError('nombre'); }}
+                  error={errors.nombre}
+                  placeholder="Nombre del insumo"
+                />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500">Categoría</label>
-                <select value={form.categoria_id} onChange={e => setForm({ ...form, categoria_id: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1">
+                <label className={`text-xs font-medium ${errors.categoria_id ? 'text-red-500' : 'text-gray-500'}`}>Categoría</label>
+                <select
+                  value={form.categoria_id}
+                  onChange={e => { setForm({ ...form, categoria_id: Number(e.target.value) }); clearError('categoria_id'); }}
+                  className={`w-full border rounded-lg px-3 py-2 text-sm mt-1 ${errors.categoria_id ? 'border-red-500' : 'border-gray-200'}`}
+                >
+                  <option value="">Seleccionar...</option>
                   {categorias.filter(c => c.nombre !== 'Mezclas y Bases').map(c => <option key={c.id} value={c.id}>{c.emoji} {c.nombre}</option>)}
                 </select>
+                {errors.categoria_id && <p className="text-red-500 text-xs mt-1">{errors.categoria_id}</p>}
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500">Presentación</label>
-                <input value={form.presentacion} onChange={e => setForm({ ...form, presentacion: e.target.value })} placeholder="Ej: Bolsa 1 kg" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                <ValidatedInput
+                  label="Presentación"
+                  value={form.presentacion}
+                  onChange={e => { setForm({ ...form, presentacion: e.target.value }); clearError('presentacion'); }}
+                  error={errors.presentacion}
+                  placeholder="Ej: Bolsa 1 kg"
+                />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500">Cantidad</label>
-                <input type="number" value={form.cantidad} onChange={e => setForm({ ...form, cantidad: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                <ValidatedInput
+                  label="Cantidad"
+                  type="number"
+                  value={form.cantidad}
+                  onChange={e => { setForm({ ...form, cantidad: Number(e.target.value) }); clearError('cantidad'); }}
+                  error={errors.cantidad}
+                />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500">Unidad</label>
-                <select value={form.unidad} onChange={e => setForm({ ...form, unidad: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1">
+                <label className={`text-xs font-medium ${errors.unidad ? 'text-red-500' : 'text-gray-500'}`}>Unidad</label>
+                <select
+                  value={form.unidad}
+                  onChange={e => { setForm({ ...form, unidad: e.target.value }); clearError('unidad'); }}
+                  className={`w-full border rounded-lg px-3 py-2 text-sm mt-1 ${errors.unidad ? 'border-red-500' : 'border-gray-200'}`}
+                >
                   <option value="g">g (gramos)</option>
                   <option value="kg">kg (kilos)</option>
                   <option value="ml">ml (mililitros)</option>
                   <option value="l">l (litros)</option>
                   <option value="u">u (unidades)</option>
                 </select>
+                {errors.unidad && <p className="text-red-500 text-xs mt-1">{errors.unidad}</p>}
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500">Precio Presentación ($)</label>
-                <input type="number" value={form.precio_presentacion} onChange={e => setForm({ ...form, precio_presentacion: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                <ValidatedInput
+                  label="Precio Presentación ($)"
+                  type="number"
+                  value={form.precio_presentacion}
+                  onChange={e => { setForm({ ...form, precio_presentacion: Number(e.target.value) }); clearError('precio_presentacion'); }}
+                  error={errors.precio_presentacion}
+                />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-500">Proveedor</label>
-                <input value={form.proveedor} onChange={e => setForm({ ...form, proveedor: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                <ValidatedInput
+                  label="Proveedor"
+                  value={form.proveedor}
+                  onChange={e => { setForm({ ...form, proveedor: e.target.value }); clearError('proveedor'); }}
+                  error={errors.proveedor}
+                />
               </div>
               <div className="col-span-2">
-                <label className="text-xs font-medium text-gray-500">Notas</label>
-                <input value={form.notas} onChange={e => setForm({ ...form, notas: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                <ValidatedInput
+                  label="Notas"
+                  value={form.notas}
+                  onChange={e => { setForm({ ...form, notas: e.target.value }); clearError('notas'); }}
+                  error={errors.notas}
+                />
               </div>
               {form.precio_presentacion > 0 && form.cantidad > 0 && (
                 <div className="col-span-2 bg-amber-50 border border-amber-200 rounded-lg p-3">

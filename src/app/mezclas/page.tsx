@@ -2,6 +2,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2, X, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { MezclaSchema } from '@/lib/validation';
+import { useFormValidation } from '@/hooks/useFormValidation';
 
 interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; }
 interface Componente { id: number; mezcla_id: number; insumo_id: number; insumo_nombre: string; gramos: number; precio_por_g: number; }
@@ -17,6 +19,7 @@ export default function MezclasPage() {
   const [adding, setAdding] = useState(false);
   const [formNombre, setFormNombre] = useState('');
   const [formComps, setFormComps] = useState<{ insumo_id: number; gramos: number }[]>([]);
+  const { errors, validate } = useFormValidation(MezclaSchema);
 
   const load = useCallback(() => {
     fetch('/api/mezclas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(d => { setMezclas(d.mezclas); setComponentes(d.componentes); }).catch(() => {});
@@ -52,11 +55,25 @@ export default function MezclasPage() {
     try {
       const isEdit = !!editing;
       const validComps = formComps.filter(c => c.insumo_id && c.gramos > 0);
-      if (isEdit) {
-        await fetch('/api/mezclas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing!.id, nombre: formNombre, componentes: validComps }) });
-      } else {
-        await fetch('/api/mezclas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: formNombre, componentes: validComps }) });
+      const payload = { nombre: formNombre, componentes: validComps };
+      if (!validate(payload)) return;
+
+      const res = await fetch('/api/mezclas', {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(isEdit ? { id: editing!.id, ...payload } : payload)
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        if (data.fieldErrors) {
+          toast.error('Revisa los errores marcados');
+        } else {
+          toast.error(data.error || 'Error al guardar');
+        }
+        return;
       }
+
       setEditing(null); setAdding(false); load();
       toast.success(isEdit ? 'Mezcla actualizada' : 'Mezcla creada');
     } catch {
