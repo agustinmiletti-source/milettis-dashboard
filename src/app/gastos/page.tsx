@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Save, Plus, Trash2, ChevronLeft, ChevronRight, TrendingUp, DollarSign, Calculator, Package } from 'lucide-react';
 import { toast } from 'sonner';
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 
 interface GastoCategoria {
   id: number;
@@ -284,14 +285,14 @@ export default function GastosPage() {
           </div>
         )}
 
-        <div className="overflow-x-auto">
+        <ResponsiveTable>
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 text-left text-sm text-gray-500">
-                <th className="px-4 py-3 font-medium">Categoría</th>
-                <th className="px-4 py-3 font-medium w-44">Monto ($)</th>
-                <th className="px-4 py-3 font-medium">Notas</th>
-                <th className="px-4 py-3 font-medium w-16">% del total</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Categoría</th>
+                <th className="px-4 py-3 font-medium w-44 whitespace-nowrap">Monto ($)</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Notas</th>
+                <th className="px-4 py-3 font-medium w-16 whitespace-nowrap">% del total</th>
                 <th className="px-4 py-3 font-medium w-10"></th>
               </tr>
             </thead>
@@ -356,7 +357,7 @@ export default function GastosPage() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ResponsiveTable>
       </div>
 
       {/* History Chart */}

@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, X, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { MezclaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 
 interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; }
 interface Componente { id: number; mezcla_id: number; insumo_id: number; insumo_nombre: string; gramos: number; precio_por_g: number; }
@@ -158,26 +159,28 @@ export default function MezclasPage() {
                 </div>
               </div>
               <div className="p-4">
-                <table className="w-full text-sm mb-3">
-                  <thead>
-                    <tr className="text-xs text-gray-500 border-b border-gray-100">
-                      <th className="text-left pb-1.5 font-medium">Componente</th>
-                      <th className="text-right pb-1.5 font-medium">Gramos</th>
-                      <th className="text-right pb-1.5 font-medium">%</th>
-                      <th className="text-right pb-1.5 font-medium">Costo</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {comps.map(c => (
-                      <tr key={c.id} className="border-b border-gray-50">
-                        <td className="py-1.5">{c.insumo_nombre}</td>
-                        <td className="py-1.5 text-right">{c.gramos}g</td>
-                        <td className="py-1.5 text-right text-gray-500">{totalG > 0 ? ((c.gramos / totalG) * 100).toFixed(1) : 0}%</td>
-                        <td className="py-1.5 text-right">{fmt(c.gramos * c.precio_por_g)}</td>
+                <ResponsiveTable>
+                  <table className="w-full text-sm mb-3">
+                    <thead>
+                      <tr className="text-xs text-gray-500 border-b border-gray-100">
+                        <th className="text-left pb-1.5 font-medium whitespace-nowrap">Componente</th>
+                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Gramos</th>
+                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">%</th>
+                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {comps.map(c => (
+                        <tr key={c.id} className="border-b border-gray-50">
+                          <td className="py-1.5 whitespace-nowrap">{c.insumo_nombre}</td>
+                          <td className="py-1.5 text-right whitespace-nowrap">{c.gramos}g</td>
+                          <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{totalG > 0 ? ((c.gramos / totalG) * 100).toFixed(1) : 0}%</td>
+                          <td className="py-1.5 text-right whitespace-nowrap">{fmt(c.gramos * c.precio_por_g)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ResponsiveTable>
                 <div className="bg-purple-50 rounded-lg p-3 flex justify-between items-center">
                   <div>
                     <span className="text-xs text-purple-600 font-medium">TOTAL: </span>

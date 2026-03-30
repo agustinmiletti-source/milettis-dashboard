@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Save, Plus, Trash2, ChevronLeft, ChevronRight, TrendingUp, DollarSign, ArrowUpDown, Store } from 'lucide-react';
 import { toast } from 'sonner';
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 
 interface IngresoCategoria {
   id: number;
@@ -293,14 +294,14 @@ export default function IngresosPage() {
           </div>
         )}
 
-        <div className="overflow-x-auto">
+        <ResponsiveTable>
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 text-left text-sm text-gray-500">
-                <th className="px-4 py-3 font-medium">Canal de venta</th>
-                <th className="px-4 py-3 font-medium w-44">Monto ($)</th>
-                <th className="px-4 py-3 font-medium">Notas</th>
-                <th className="px-4 py-3 font-medium w-16">% del total</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Canal de venta</th>
+                <th className="px-4 py-3 font-medium w-44 whitespace-nowrap">Monto ($)</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Notas</th>
+                <th className="px-4 py-3 font-medium w-16 whitespace-nowrap">% del total</th>
                 <th className="px-4 py-3 font-medium w-10"></th>
               </tr>
             </thead>
@@ -365,7 +366,7 @@ export default function IngresosPage() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ResponsiveTable>
       </div>
 
       {/* Comparison Chart */}
@@ -425,15 +426,15 @@ export default function IngresosPage() {
           <div className="p-4 border-b">
             <h2 className="font-semibold text-gray-900">Resumen mensual</h2>
           </div>
-          <div className="overflow-x-auto">
+          <ResponsiveTable>
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 border-b text-gray-500">
-                  <th className="px-4 py-3 text-left font-medium">Mes</th>
-                  <th className="px-4 py-3 text-right font-medium text-green-600">Ingresos</th>
-                  <th className="px-4 py-3 text-right font-medium text-red-500">Gastos</th>
-                  <th className="px-4 py-3 text-right font-medium">Resultado</th>
-                  <th className="px-4 py-3 text-right font-medium">Margen</th>
+                  <th className="px-4 py-3 text-left font-medium whitespace-nowrap">Mes</th>
+                  <th className="px-4 py-3 text-right font-medium text-green-600 whitespace-nowrap">Ingresos</th>
+                  <th className="px-4 py-3 text-right font-medium text-red-500 whitespace-nowrap">Gastos</th>
+                  <th className="px-4 py-3 text-right font-medium whitespace-nowrap">Resultado</th>
+                  <th className="px-4 py-3 text-right font-medium whitespace-nowrap">Margen</th>
                 </tr>
               </thead>
               <tbody>
@@ -459,7 +460,7 @@ export default function IngresosPage() {
                 })}
               </tbody>
             </table>
-          </div>
+          </ResponsiveTable>
         </div>
       )}
     </div>

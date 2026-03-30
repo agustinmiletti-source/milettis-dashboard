@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 
 interface Receta {
   id: number; nombre: string; costo_total: number; costo_por_unidad: number;
@@ -101,21 +102,21 @@ export default function ResumenPage() {
 
       {/* Table */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        <div className="overflow-x-auto">
+        <ResponsiveTable>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-3 font-semibold text-gray-600">N°</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600">Producto</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600">Costo Prod.</th>
-                {costoFijo > 0 && <th className="text-right px-4 py-3 font-semibold text-purple-600">G. Fijos/u</th>}
-                <th className="text-right px-4 py-3 font-semibold text-gray-600">Costo Real</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600">Precio Venta</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600">Ganancia</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600">Margen</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600">Unid./día</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600">Ingreso Diario</th>
-                <th className="text-center px-4 py-3 font-semibold text-gray-600">Estado</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">N°</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Producto</th>
+                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Costo Prod.</th>
+                {costoFijo > 0 && <th className="text-right px-4 py-3 font-semibold text-purple-600 whitespace-nowrap">G. Fijos/u</th>}
+                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Costo Real</th>
+                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Precio Venta</th>
+                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Ganancia</th>
+                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Margen</th>
+                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Unid./día</th>
+                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Ingreso Diario</th>
+                <th className="text-center px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -167,7 +168,7 @@ export default function ResumenPage() {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ResponsiveTable>
       </div>
 
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">

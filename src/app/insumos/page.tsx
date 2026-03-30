@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { InsumoSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { ValidatedInput } from '@/components/ValidatedInput';
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 
 interface Insumo {
   id: number; nombre: string; categoria_id: number; categoria_nombre: string;
@@ -128,12 +129,12 @@ export default function InsumosPage() {
       {/* Form modal */}
       {showForm && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={() => { setEditing(null); setAdding(false); }}>
-          <div className="bg-white rounded-xl p-6 w-full max-w-lg shadow-xl" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-xl p-4 sm:p-6 w-full max-w-lg shadow-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">{editing ? 'Editar Insumo' : 'Nuevo Insumo'}</h3>
               <button onClick={() => { setEditing(null); setAdding(false); }}><X size={20} className="text-gray-400" /></button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="col-span-2">
                 <ValidatedInput
                   label="Nombre"
@@ -238,29 +239,29 @@ export default function InsumosPage() {
           <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200">
             <h3 className="font-semibold text-sm text-gray-700">{cat}</h3>
           </div>
-          <div className="overflow-x-auto">
+          <ResponsiveTable>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 text-gray-500 text-xs">
-                  <th className="text-left px-4 py-2 font-medium">Nombre</th>
-                  <th className="text-left px-4 py-2 font-medium">Presentación</th>
-                  <th className="text-right px-4 py-2 font-medium">Cantidad</th>
-                  <th className="text-center px-4 py-2 font-medium">Unidad</th>
-                  <th className="text-right px-4 py-2 font-medium">Precio Present.</th>
-                  <th className="text-right px-4 py-2 font-medium">Precio/g-ml-u</th>
-                  <th className="text-center px-4 py-2 font-medium">Acciones</th>
+                  <th className="text-left px-4 py-2 font-medium whitespace-nowrap">Nombre</th>
+                  <th className="text-left px-4 py-2 font-medium whitespace-nowrap">Presentación</th>
+                  <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Cantidad</th>
+                  <th className="text-center px-4 py-2 font-medium whitespace-nowrap">Unidad</th>
+                  <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Precio Present.</th>
+                  <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Precio/g-ml-u</th>
+                  <th className="text-center px-4 py-2 font-medium whitespace-nowrap">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map(i => (
                   <tr key={i.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="px-4 py-2 font-medium">{i.nombre}</td>
-                    <td className="px-4 py-2 text-gray-500">{i.presentacion}</td>
-                    <td className="px-4 py-2 text-right">{i.cantidad}</td>
-                    <td className="px-4 py-2 text-center">{i.unidad}</td>
-                    <td className="px-4 py-2 text-right">{i.precio_presentacion ? fmt(i.precio_presentacion) : <span className="text-red-400">Sin precio</span>}</td>
-                    <td className="px-4 py-2 text-right font-medium text-amber-700">{i.precio_unitario ? fmt(i.precio_unitario) : '-'}</td>
-                    <td className="px-4 py-2 text-center">
+                    <td className="px-4 py-2 font-medium whitespace-nowrap">{i.nombre}</td>
+                    <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{i.presentacion}</td>
+                    <td className="px-4 py-2 text-right whitespace-nowrap">{i.cantidad}</td>
+                    <td className="px-4 py-2 text-center whitespace-nowrap">{i.unidad}</td>
+                    <td className="px-4 py-2 text-right whitespace-nowrap">{i.precio_presentacion ? fmt(i.precio_presentacion) : <span className="text-red-400">Sin precio</span>}</td>
+                    <td className="px-4 py-2 text-right font-medium text-amber-700 whitespace-nowrap">{i.precio_unitario ? fmt(i.precio_unitario) : '-'}</td>
+                    <td className="px-4 py-2 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-1">
                         <button onClick={() => startEdit(i)} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
                         <button onClick={() => handleDelete(i.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
@@ -270,7 +271,7 @@ export default function InsumosPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ResponsiveTable>
         </div>
       ))}
     </div>

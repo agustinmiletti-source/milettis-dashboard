@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp } from 'lucide-re
 import { toast } from 'sonner';
 import { RecetaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 
 interface Ingrediente {
   id: number; insumo_id: number; cantidad: number; unidad: string;
@@ -112,13 +113,13 @@ export default function RecetasPage() {
 
       {showForm && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={() => { setEditing(null); setAdding(false); }}>
-          <div className="bg-white rounded-xl p-6 w-full max-w-2xl shadow-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-xl p-4 sm:p-6 w-full max-w-2xl shadow-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">{editing ? 'Editar Receta' : 'Nueva Receta'}</h3>
               <button onClick={() => { setEditing(null); setAdding(false); }}><X size={20} className="text-gray-400" /></button>
             </div>
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="text-xs font-medium text-gray-500">Nombre del producto</label>
                   <input value={formMain.nombre} onChange={e => setFormMain({ ...formMain, nombre: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
@@ -147,25 +148,27 @@ export default function RecetasPage() {
 
               <div>
                 <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (hasta 20)</label>
-                {formIngs.map((ing, idx) => (
-                  <div key={idx} className="flex gap-2 mb-2">
-                    <select value={ing.insumo_id} onChange={e => { const n = [...formIngs]; n[idx].insumo_id = Number(e.target.value); setFormIngs(n); }} className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                      <option value="">Seleccionar insumo...</option>
-                      {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
-                    </select>
-                    <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = Number(e.target.value); setFormIngs(n); }} placeholder="Cantidad" className="w-24 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
-                    <select value={ing.unidad} onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }} className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                      <option value="g">g</option>
-                      <option value="kg">kg</option>
-                      <option value="ml">ml</option>
-                      <option value="l">l</option>
-                      <option value="u">u</option>
-                    </select>
-                    <button onClick={() => setFormIngs(formIngs.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
-                  </div>
-                ))}
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {formIngs.map((ing, idx) => (
+                    <div key={idx} className="flex gap-2 flex-wrap sm:flex-nowrap">
+                      <select value={ing.insumo_id} onChange={e => { const n = [...formIngs]; n[idx].insumo_id = Number(e.target.value); setFormIngs(n); }} className="flex-1 min-w-[150px] border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                        <option value="">Seleccionar insumo...</option>
+                        {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                      </select>
+                      <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = Number(e.target.value); setFormIngs(n); }} placeholder="Cant." className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                      <select value={ing.unidad} onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }} className="w-16 border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                        <option value="g">g</option>
+                        <option value="kg">kg</option>
+                        <option value="ml">ml</option>
+                        <option value="l">l</option>
+                        <option value="u">u</option>
+                      </select>
+                      <button onClick={() => setFormIngs(formIngs.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg flex-shrink-0"><Trash2 size={14} className="text-red-400" /></button>
+                    </div>
+                  ))}
+                </div>
                 {formIngs.length < 20 && (
-                  <button onClick={() => setFormIngs([...formIngs, { insumo_id: 0, cantidad: 0, unidad: 'g' }])} className="text-sm text-emerald-600 hover:text-emerald-700 font-medium">+ Agregar ingrediente</button>
+                  <button onClick={() => setFormIngs([...formIngs, { insumo_id: 0, cantidad: 0, unidad: 'g' }])} className="text-sm text-emerald-600 hover:text-emerald-700 font-medium mt-2 block">+ Agregar ingrediente</button>
                 )}
               </div>
             </div>
@@ -215,28 +218,30 @@ export default function RecetasPage() {
                 const margenReal = r.precio_venta ? (r.precio_venta - costoRealTotal) / r.precio_venta : null;
                 return (
                 <div className="border-t border-gray-100 p-4">
-                  <table className="w-full text-sm mb-4">
-                    <thead>
-                      <tr className="text-xs text-gray-500 border-b border-gray-100">
-                        <th className="text-left pb-1.5 font-medium">Ingrediente</th>
-                        <th className="text-right pb-1.5 font-medium">Cantidad</th>
-                        <th className="text-center pb-1.5 font-medium">Unidad</th>
-                        <th className="text-right pb-1.5 font-medium">Precio Unit.</th>
-                        <th className="text-right pb-1.5 font-medium">Costo</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {r.ingredientes.map(ing => (
-                        <tr key={ing.id} className="border-b border-gray-50">
-                          <td className="py-1.5">{ing.insumo_nombre}</td>
-                          <td className="py-1.5 text-right">{ing.cantidad}</td>
-                          <td className="py-1.5 text-center text-gray-500">{ing.unidad}</td>
-                          <td className="py-1.5 text-right text-gray-500">{fmtDec(ing.precio_unitario)}</td>
-                          <td className="py-1.5 text-right font-medium">{fmtDec(ing.costo)}</td>
+                  <ResponsiveTable>
+                    <table className="w-full text-sm mb-4">
+                      <thead>
+                        <tr className="text-xs text-gray-500 border-b border-gray-100">
+                          <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
+                          <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                          <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
+                          <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
+                          <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {r.ingredientes.map(ing => (
+                          <tr key={ing.id} className="border-b border-gray-50">
+                            <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
+                            <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
+                            <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
+                            <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
+                            <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </ResponsiveTable>
 
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div className="bg-amber-50 rounded-lg p-3">
