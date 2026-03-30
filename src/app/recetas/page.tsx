@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
 import { RecetaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
+import { EmptyState } from '@/components/EmptyState';
 
 interface Ingrediente {
   id: number; insumo_id: number; cantidad: number; unidad: string;
@@ -182,9 +183,19 @@ export default function RecetasPage() {
         </div>
       )}
 
-      {/* Recipe cards */}
-      <div className="space-y-4">
-        {recetas.map(r => {
+      {/* Recipe cards or empty state */}
+      {recetas.length === 0 ? (
+        <EmptyState
+          icon={<UtensilsCrossed size={48} />}
+          title="Sin recetas creadas"
+          description="Crea tu primer producto para calcular costos e ingresos"
+          actionLabel="Nueva Receta"
+          actionOnClick={startAdd}
+          tips={['Define ingredientes, presentación y costos de envase', 'Calcula automáticamente el margen de ganancia', 'Incluye gastos fijos distribuidos por unidad']}
+        />
+      ) : (
+        <div className="space-y-4">
+          {recetas.map(r => {
           const isExpanded = expanded === r.id;
           const margenColor = r.margen === null ? 'text-gray-400' : r.margen >= 0.6 ? 'text-green-600' : r.margen >= 0.4 ? 'text-amber-600' : 'text-red-600';
           const estado = r.margen === null ? '⚪ Sin precio' : r.margen >= 0.6 ? '🟢 Excelente' : r.margen >= 0.4 ? '🟡 Aceptable' : '🔴 Revisar';
@@ -285,8 +296,9 @@ export default function RecetasPage() {
               })()}
             </div>
           );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Save } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { MezclaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
+import { EmptyState } from '@/components/EmptyState';
 
 interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; }
 interface Componente { id: number; mezcla_id: number; insumo_id: number; insumo_nombre: string; gramos: number; precio_por_g: number; }
@@ -144,9 +145,19 @@ export default function MezclasPage() {
         </div>
       )}
 
-      {/* Mezclas cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {mezclas.map(m => {
+      {/* Mezclas cards or empty state */}
+      {mezclas.length === 0 ? (
+        <EmptyState
+          icon={<Layers size={48} />}
+          title="Sin mezclas definidas"
+          description="Crea mezclas de harinas u otros ingredientes para facilitar tus recetas"
+          actionLabel="Nueva Mezcla"
+          actionOnClick={startAdd}
+          tips={['Las mezclas agrupan ingredientes en una base reutilizable', 'Útil para combinar harinas (común en panaderías)', 'El costo se calcula automáticamente por kilo']}
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {mezclas.map(m => {
           const { totalG, totalCost, costPerKg, costPerG } = getMezclaCost(m.id);
           const comps = getMezclaComps(m.id);
           return (
@@ -194,8 +205,9 @@ export default function MezclasPage() {
               </div>
             </div>
           );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }

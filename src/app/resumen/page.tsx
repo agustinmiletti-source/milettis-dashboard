@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
+import { EmptyState } from '@/components/EmptyState';
 
 interface Receta {
   id: number; nombre: string; costo_total: number; costo_por_unidad: number;
@@ -100,76 +101,87 @@ export default function ResumenPage() {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        <ResponsiveTable>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">N°</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Producto</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Costo Prod.</th>
-                {costoFijo > 0 && <th className="text-right px-4 py-3 font-semibold text-purple-600 whitespace-nowrap">G. Fijos/u</th>}
-                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Costo Real</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Precio Venta</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Ganancia</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Margen</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Unid./día</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Ingreso Diario</th>
-                <th className="text-center px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recetasConGastos.map((r, idx) => {
-                const m = r.margenReal;
-                const estado = m === null ? { label: 'Sin precio', bg: 'bg-gray-100 text-gray-600' }
-                  : m >= 0.6 ? { label: 'Excelente', bg: 'bg-green-100 text-green-700' }
-                  : m >= 0.4 ? { label: 'Aceptable', bg: 'bg-amber-100 text-amber-700' }
-                  : { label: 'Revisar', bg: 'bg-red-100 text-red-700' };
-                return (
-                  <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="px-4 py-3 text-gray-400">{idx + 1}</td>
-                    <td className="px-4 py-3 font-medium">{r.nombre}</td>
-                    <td className="px-4 py-3 text-right">{fmt(r.costo_por_unidad)}</td>
-                    {costoFijo > 0 && <td className="px-4 py-3 text-right text-purple-600">{fmt(costoFijo)}</td>}
-                    <td className="px-4 py-3 text-right font-medium">{fmt(r.costoReal)}</td>
-                    <td className="px-4 py-3 text-right">{r.precio_venta ? fmt(r.precio_venta) : '-'}</td>
-                    <td className={`px-4 py-3 text-right font-medium ${(r.gananciaReal || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {r.gananciaReal !== null ? fmt(r.gananciaReal) : '-'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {m !== null ? (
-                        <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${m >= 0.6 ? 'bg-green-100 text-green-700' : m >= 0.4 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
-                          {(m * 100).toFixed(1)}%
-                        </span>
-                      ) : '-'}
-                    </td>
-                    <td className="px-4 py-3 text-right">{r.unidades_vendidas_dia}</td>
-                    <td className="px-4 py-3 text-right">{fmt(r.ingreso_diario)}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${estado.bg}`}>{estado.label}</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="bg-gray-50 font-semibold">
-                <td className="px-4 py-3" colSpan={2}>TOTALES / PROMEDIOS</td>
-                <td className="px-4 py-3 text-right">{fmt(totalCosto)}</td>
-                {costoFijo > 0 && <td className="px-4 py-3 text-right text-purple-600">{fmt(costoFijo)}</td>}
-                <td className="px-4 py-3 text-right">{fmt(totalCosto + costoFijo * recetas.length)}</td>
-                <td className="px-4 py-3 text-right">{fmt(totalVenta)}</td>
-                <td className={`px-4 py-3 text-right ${totalGananciaReal >= 0 ? 'text-green-600' : 'text-red-600'}`}>{fmt(totalGananciaReal)}</td>
-                <td className="px-4 py-3 text-right">{(promedioMargenReal * 100).toFixed(1)}%</td>
-                <td className="px-4 py-3 text-right">{recetas.reduce((s, r) => s + r.unidades_vendidas_dia, 0)}</td>
-                <td className="px-4 py-3 text-right">{fmt(totalIngresoDiario)}</td>
-                <td className="px-4 py-3"></td>
-              </tr>
-            </tfoot>
-          </table>
-        </ResponsiveTable>
-      </div>
+      {/* Table or empty state */}
+      {recetas.length === 0 ? (
+        <EmptyState
+          icon={<FileText size={48} />}
+          title="Sin datos para mostrar resumen"
+          description="Crea recetas e insumos para ver el análisis de rentabilidad"
+          actionLabel="Crear Receta"
+          actionOnClick={() => window.location.href = '/recetas'}
+          tips={['Carga primero los insumos con precios', 'Luego crea recetas con ingredientes', 'El resumen mostrará márgenes y proyecciones']}
+        />
+      ) : (
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <ResponsiveTable>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">N°</th>
+                  <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Producto</th>
+                  <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Costo Prod.</th>
+                  {costoFijo > 0 && <th className="text-right px-4 py-3 font-semibold text-purple-600 whitespace-nowrap">G. Fijos/u</th>}
+                  <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Costo Real</th>
+                  <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Precio Venta</th>
+                  <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Ganancia</th>
+                  <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Margen</th>
+                  <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Unid./día</th>
+                  <th className="text-right px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Ingreso Diario</th>
+                  <th className="text-center px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recetasConGastos.map((r, idx) => {
+                  const m = r.margenReal;
+                  const estado = m === null ? { label: 'Sin precio', bg: 'bg-gray-100 text-gray-600' }
+                    : m >= 0.6 ? { label: 'Excelente', bg: 'bg-green-100 text-green-700' }
+                    : m >= 0.4 ? { label: 'Aceptable', bg: 'bg-amber-100 text-amber-700' }
+                    : { label: 'Revisar', bg: 'bg-red-100 text-red-700' };
+                  return (
+                    <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
+                      <td className="px-4 py-3 text-gray-400">{idx + 1}</td>
+                      <td className="px-4 py-3 font-medium">{r.nombre}</td>
+                      <td className="px-4 py-3 text-right">{fmt(r.costo_por_unidad)}</td>
+                      {costoFijo > 0 && <td className="px-4 py-3 text-right text-purple-600">{fmt(costoFijo)}</td>}
+                      <td className="px-4 py-3 text-right font-medium">{fmt(r.costoReal)}</td>
+                      <td className="px-4 py-3 text-right">{r.precio_venta ? fmt(r.precio_venta) : '-'}</td>
+                      <td className={`px-4 py-3 text-right font-medium ${(r.gananciaReal || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {r.gananciaReal !== null ? fmt(r.gananciaReal) : '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {m !== null ? (
+                          <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${m >= 0.6 ? 'bg-green-100 text-green-700' : m >= 0.4 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
+                            {(m * 100).toFixed(1)}%
+                          </span>
+                        ) : '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right">{r.unidades_vendidas_dia}</td>
+                      <td className="px-4 py-3 text-right">{fmt(r.ingreso_diario)}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${estado.bg}`}>{estado.label}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="bg-gray-50 font-semibold">
+                  <td className="px-4 py-3" colSpan={2}>TOTALES / PROMEDIOS</td>
+                  <td className="px-4 py-3 text-right">{fmt(totalCosto)}</td>
+                  {costoFijo > 0 && <td className="px-4 py-3 text-right text-purple-600">{fmt(costoFijo)}</td>}
+                  <td className="px-4 py-3 text-right">{fmt(totalCosto + costoFijo * recetas.length)}</td>
+                  <td className="px-4 py-3 text-right">{fmt(totalVenta)}</td>
+                  <td className={`px-4 py-3 text-right ${totalGananciaReal >= 0 ? 'text-green-600' : 'text-red-600'}`}>{fmt(totalGananciaReal)}</td>
+                  <td className="px-4 py-3 text-right">{(promedioMargenReal * 100).toFixed(1)}%</td>
+                  <td className="px-4 py-3 text-right">{recetas.reduce((s, r) => s + r.unidades_vendidas_dia, 0)}</td>
+                  <td className="px-4 py-3 text-right">{fmt(totalIngresoDiario)}</td>
+                  <td className="px-4 py-3"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </ResponsiveTable>
+        </div>
+      )}
 
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
         <strong>Márgenes saludables de referencia:</strong> Pan/Facturas: 55-70% · Pastelería/Tortas: 60-75% · Platos de restaurante: 65-80% · Sándwiches: 60-72% · Bebidas: 70-85%

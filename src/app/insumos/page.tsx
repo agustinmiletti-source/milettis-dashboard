@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, Search, X, Save } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, X, Save, Package } from 'lucide-react';
 import { toast } from 'sonner';
 import { InsumoSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { ValidatedInput } from '@/components/ValidatedInput';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
+import { EmptyState } from '@/components/EmptyState';
 
 interface Insumo {
   id: number; nombre: string; categoria_id: number; categoria_nombre: string;
@@ -233,47 +234,58 @@ export default function InsumosPage() {
         </div>
       )}
 
-      {/* Table by category */}
-      {Object.entries(grouped).map(([cat, items]) => (
-        <div key={cat} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200">
-            <h3 className="font-semibold text-sm text-gray-700">{cat}</h3>
-          </div>
-          <ResponsiveTable>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 text-gray-500 text-xs">
-                  <th className="text-left px-4 py-2 font-medium whitespace-nowrap">Nombre</th>
-                  <th className="text-left px-4 py-2 font-medium whitespace-nowrap">Presentación</th>
-                  <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Cantidad</th>
-                  <th className="text-center px-4 py-2 font-medium whitespace-nowrap">Unidad</th>
-                  <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Precio Present.</th>
-                  <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Precio/g-ml-u</th>
-                  <th className="text-center px-4 py-2 font-medium whitespace-nowrap">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map(i => (
-                  <tr key={i.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="px-4 py-2 font-medium whitespace-nowrap">{i.nombre}</td>
-                    <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{i.presentacion}</td>
-                    <td className="px-4 py-2 text-right whitespace-nowrap">{i.cantidad}</td>
-                    <td className="px-4 py-2 text-center whitespace-nowrap">{i.unidad}</td>
-                    <td className="px-4 py-2 text-right whitespace-nowrap">{i.precio_presentacion ? fmt(i.precio_presentacion) : <span className="text-red-400">Sin precio</span>}</td>
-                    <td className="px-4 py-2 text-right font-medium text-amber-700 whitespace-nowrap">{i.precio_unitario ? fmt(i.precio_unitario) : '-'}</td>
-                    <td className="px-4 py-2 text-center whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1">
-                        <button onClick={() => startEdit(i)} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
-                        <button onClick={() => handleDelete(i.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
-                      </div>
-                    </td>
+      {/* Table by category or empty state */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<Package size={48} />}
+          title="Sin insumos cargados"
+          description="Crea tu primer insumo para empezar a calcular costos de recetas"
+          actionLabel="Nuevo Insumo"
+          actionOnClick={startAdd}
+          tips={['Los insumos son los ingredientes base de tus recetas', 'Define el precio unitario para calcular costos automáticamente']}
+        />
+      ) : (
+        Object.entries(grouped).map(([cat, items]) => (
+          <div key={cat} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200">
+              <h3 className="font-semibold text-sm text-gray-700">{cat}</h3>
+            </div>
+            <ResponsiveTable>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100 text-gray-500 text-xs">
+                    <th className="text-left px-4 py-2 font-medium whitespace-nowrap">Nombre</th>
+                    <th className="text-left px-4 py-2 font-medium whitespace-nowrap">Presentación</th>
+                    <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Cantidad</th>
+                    <th className="text-center px-4 py-2 font-medium whitespace-nowrap">Unidad</th>
+                    <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Precio Present.</th>
+                    <th className="text-right px-4 py-2 font-medium whitespace-nowrap">Precio/g-ml-u</th>
+                    <th className="text-center px-4 py-2 font-medium whitespace-nowrap">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </ResponsiveTable>
-        </div>
-      ))}
+                </thead>
+                <tbody>
+                  {items.map(i => (
+                    <tr key={i.id} className="border-b border-gray-50 hover:bg-gray-50">
+                      <td className="px-4 py-2 font-medium whitespace-nowrap">{i.nombre}</td>
+                      <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{i.presentacion}</td>
+                      <td className="px-4 py-2 text-right whitespace-nowrap">{i.cantidad}</td>
+                      <td className="px-4 py-2 text-center whitespace-nowrap">{i.unidad}</td>
+                      <td className="px-4 py-2 text-right whitespace-nowrap">{i.precio_presentacion ? fmt(i.precio_presentacion) : <span className="text-red-400">Sin precio</span>}</td>
+                      <td className="px-4 py-2 text-right font-medium text-amber-700 whitespace-nowrap">{i.precio_unitario ? fmt(i.precio_unitario) : '-'}</td>
+                      <td className="px-4 py-2 text-center whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1">
+                          <button onClick={() => startEdit(i)} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
+                          <button onClick={() => handleDelete(i.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ResponsiveTable>
+          </div>
+        ))
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Save, Plus, Trash2, ChevronLeft, ChevronRight, TrendingUp, DollarSign, ArrowUpDown, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
+import { EmptyState } from '@/components/EmptyState';
 
 interface IngresoCategoria {
   id: number;
@@ -248,126 +249,137 @@ export default function IngresosPage() {
         </div>
       </div>
 
-      {/* Income Table */}
-      <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-        <div className="p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="font-semibold text-gray-900">Ingresos de {formatMes(mes)}</h2>
-          <div className="flex gap-2 flex-wrap">
-            <button onClick={copyPrevMonth}
-              className="text-sm px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 transition">
-              Copiar mes anterior
-            </button>
-            <button onClick={() => setShowAddCat(true)}
-              className="text-sm px-3 py-1.5 bg-green-100 hover:bg-green-200 rounded-lg text-green-800 flex items-center gap-1 transition">
-              <Plus size={14} /> Canal
-            </button>
-            <button onClick={handleSave} disabled={saving || editedRows.size === 0}
-              className={`text-sm px-4 py-1.5 rounded-lg flex items-center gap-1 transition font-medium ${
-                saved ? 'bg-green-100 text-green-700' :
-                editedRows.size > 0 ? 'bg-green-600 hover:bg-green-700 text-white' :
-                'bg-gray-100 text-gray-400 cursor-not-allowed'
-              }`}>
-              <Save size={14} />
-              {saving ? 'Guardando...' : saved ? 'Guardado ✓' : 'Guardar'}
-            </button>
-          </div>
-        </div>
-
-        {showAddCat && (
-          <div className="p-4 bg-green-50 border-b flex flex-col sm:flex-row gap-3 items-end">
-            <div className="flex-1">
-              <label className="text-sm text-gray-600 mb-1 block">Nombre del canal</label>
-              <input value={newCatNombre} onChange={e => setNewCatNombre(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Ej: iFood, Uber Eats" />
-            </div>
-            <div className="w-20">
-              <label className="text-sm text-gray-600 mb-1 block">Emoji</label>
-              <input value={newCatEmoji} onChange={e => setNewCatEmoji(e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm text-center" />
-            </div>
-            <div className="flex gap-2">
-              <button onClick={handleAddCategoria}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700">Agregar</button>
-              <button onClick={() => setShowAddCat(false)}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-300">Cancelar</button>
+      {/* Income Table or Empty State */}
+      {categorias.length === 0 ? (
+        <EmptyState
+          icon={<TrendingUp size={48} />}
+          title="Sin canales de ingreso"
+          description="Registra tus canales de venta para trackear ingresos por mes"
+          actionLabel="Agregar Canal"
+          actionOnClick={() => setShowAddCat(true)}
+          tips={['Crea canales para cada forma de venta (mostrador, reparto, etc.)', 'Registra ingresos mensuales para mejorar la proyección', 'Compara ingresos vs gastos para ver tu resultado']}
+        />
+      ) : (
+        <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+          <div className="p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="font-semibold text-gray-900">Ingresos de {formatMes(mes)}</h2>
+            <div className="flex gap-2 flex-wrap">
+              <button onClick={copyPrevMonth}
+                className="text-sm px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 transition">
+                Copiar mes anterior
+              </button>
+              <button onClick={() => setShowAddCat(true)}
+                className="text-sm px-3 py-1.5 bg-green-100 hover:bg-green-200 rounded-lg text-green-800 flex items-center gap-1 transition">
+                <Plus size={14} /> Canal
+              </button>
+              <button onClick={handleSave} disabled={saving || editedRows.size === 0}
+                className={`text-sm px-4 py-1.5 rounded-lg flex items-center gap-1 transition font-medium ${
+                  saved ? 'bg-green-100 text-green-700' :
+                  editedRows.size > 0 ? 'bg-green-600 hover:bg-green-700 text-white' :
+                  'bg-gray-100 text-gray-400 cursor-not-allowed'
+                }`}>
+                <Save size={14} />
+                {saving ? 'Guardando...' : saved ? 'Guardado ✓' : 'Guardar'}
+              </button>
             </div>
           </div>
-        )}
 
-        <ResponsiveTable>
-          <table className="w-full">
-            <thead>
-              <tr className="bg-gray-50 text-left text-sm text-gray-500">
-                <th className="px-4 py-3 font-medium whitespace-nowrap">Canal de venta</th>
-                <th className="px-4 py-3 font-medium w-44 whitespace-nowrap">Monto ($)</th>
-                <th className="px-4 py-3 font-medium whitespace-nowrap">Notas</th>
-                <th className="px-4 py-3 font-medium w-16 whitespace-nowrap">% del total</th>
-                <th className="px-4 py-3 font-medium w-10"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {categorias.map(cat => {
-                const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
-                const isEdited = editedRows.has(cat.id);
-                return (
-                  <tr key={cat.id} className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-green-50' : ''}`}>
-                    <td className="px-4 py-3">
-                      <span className="text-lg mr-2">{cat.emoji}</span>
-                      <span className="font-medium text-gray-900">{cat.nombre}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
-                        <input
-                          type="number"
-                          value={cat.monto || ''}
-                          onChange={e => updateMonto(cat.id, e.target.value)}
-                          className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
-                          placeholder="0"
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <input
-                        type="text"
-                        value={cat.notas}
-                        onChange={e => updateNotas(cat.id, e.target.value)}
-                        className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
-                        placeholder="Notas opcionales..."
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      {cat.monto > 0 && (
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 bg-gray-200 rounded-full h-2 min-w-[40px]">
-                            <div className="bg-green-500 h-2 rounded-full transition-all" style={{ width: `${Math.min(pct, 100)}%` }} />
-                          </div>
-                          <span className="text-xs text-gray-500 w-10 text-right">{pct.toFixed(0)}%</span>
+          {showAddCat && (
+            <div className="p-4 bg-green-50 border-b flex flex-col sm:flex-row gap-3 items-end">
+              <div className="flex-1">
+                <label className="text-sm text-gray-600 mb-1 block">Nombre del canal</label>
+                <input value={newCatNombre} onChange={e => setNewCatNombre(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Ej: iFood, Uber Eats" />
+              </div>
+              <div className="w-20">
+                <label className="text-sm text-gray-600 mb-1 block">Emoji</label>
+                <input value={newCatEmoji} onChange={e => setNewCatEmoji(e.target.value)}
+                  className="w-full border rounded-lg px-3 py-2 text-sm text-center" />
+              </div>
+              <div className="flex gap-2">
+                <button onClick={handleAddCategoria}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700">Agregar</button>
+                <button onClick={() => setShowAddCat(false)}
+                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-300">Cancelar</button>
+              </div>
+            </div>
+          )}
+
+          <ResponsiveTable>
+            <table className="w-full">
+              <thead>
+                <tr className="bg-gray-50 text-left text-sm text-gray-500">
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Canal de venta</th>
+                  <th className="px-4 py-3 font-medium w-44 whitespace-nowrap">Monto ($)</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Notas</th>
+                  <th className="px-4 py-3 font-medium w-16 whitespace-nowrap">% del total</th>
+                  <th className="px-4 py-3 font-medium w-10"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {categorias.map(cat => {
+                  const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
+                  const isEdited = editedRows.has(cat.id);
+                  return (
+                    <tr key={cat.id} className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-green-50' : ''}`}>
+                      <td className="px-4 py-3">
+                        <span className="text-lg mr-2">{cat.emoji}</span>
+                        <span className="font-medium text-gray-900">{cat.nombre}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                          <input
+                            type="number"
+                            value={cat.monto || ''}
+                            onChange={e => updateMonto(cat.id, e.target.value)}
+                            className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
+                            placeholder="0"
+                          />
                         </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button onClick={() => handleDeleteCategoria(cat.id, cat.nombre)}
-                        className="text-gray-300 hover:text-red-500 transition" title="Eliminar canal">
-                        <Trash2 size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 bg-gray-50 font-semibold">
-                <td className="px-4 py-3 text-gray-900">TOTAL INGRESOS</td>
-                <td className="px-4 py-3 text-right text-green-700 pr-6">{fmt(nuevoTotal)}</td>
-                <td className="px-4 py-3"></td>
-                <td className="px-4 py-3 text-center text-sm text-gray-500">100%</td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
-        </ResponsiveTable>
-      </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <input
+                          type="text"
+                          value={cat.notas}
+                          onChange={e => updateNotas(cat.id, e.target.value)}
+                          className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
+                          placeholder="Notas opcionales..."
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        {cat.monto > 0 && (
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 bg-gray-200 rounded-full h-2 min-w-[40px]">
+                              <div className="bg-green-500 h-2 rounded-full transition-all" style={{ width: `${Math.min(pct, 100)}%` }} />
+                            </div>
+                            <span className="text-xs text-gray-500 w-10 text-right">{pct.toFixed(0)}%</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button onClick={() => handleDeleteCategoria(cat.id, cat.nombre)}
+                          className="text-gray-300 hover:text-red-500 transition" title="Eliminar canal">
+                          <Trash2 size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 bg-gray-50 font-semibold">
+                  <td className="px-4 py-3 text-gray-900">TOTAL INGRESOS</td>
+                  <td className="px-4 py-3 text-right text-green-700 pr-6">{fmt(nuevoTotal)}</td>
+                  <td className="px-4 py-3"></td>
+                  <td className="px-4 py-3 text-center text-sm text-gray-500">100%</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </ResponsiveTable>
+        </div>
+      )}
 
       {/* Comparison Chart */}
       {comparacion.length > 0 && (
