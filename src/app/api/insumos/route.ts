@@ -108,7 +108,15 @@ export async function DELETE(req: NextRequest) {
     const { supabase, negocioId } = await requireAuth();
     const { id } = await req.json();
     const { error } = await supabase.from('insumos').delete().eq('id', id).eq('negocio_id', negocioId);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      // Detectar si es una restricción de clave foránea
+      if (error.message.includes('foreign key')) {
+        return NextResponse.json({
+          error: 'No se puede eliminar este insumo porque está siendo usado en recetas. Elimina primero las recetas que lo usan.'
+        }, { status: 400 });
+      }
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
