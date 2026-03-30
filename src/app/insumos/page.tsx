@@ -85,11 +85,16 @@ export default function InsumosPage() {
   async function handleDelete() {
     if (deleteConfirm === null) return;
     try {
-      await fetch('/api/insumos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deleteConfirm }) });
+      const res = await fetch('/api/insumos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deleteConfirm }) });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error || 'Error al eliminar el insumo');
+        return;
+      }
       setDeleteConfirm(null);
       load();
       toast.success('Insumo eliminado');
-    } catch {
+    } catch (error) {
       toast.error('Error al eliminar el insumo');
     }
   }

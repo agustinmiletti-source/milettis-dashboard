@@ -147,15 +147,20 @@ export default function IngresosPage() {
   const handleDeleteCategoria = async () => {
     if (!deleteConfirm) return;
     try {
-      await fetch('/api/ingresos/categorias', {
+      const res = await fetch('/api/ingresos/categorias', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: deleteConfirm.id }),
       });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error || 'Error al eliminar el canal');
+        return;
+      }
       setDeleteConfirm(null);
       loadData();
       toast.success('Canal eliminado');
-    } catch {
+    } catch (error) {
       toast.error('Error al eliminar el canal');
     }
   };

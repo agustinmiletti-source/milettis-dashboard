@@ -146,15 +146,20 @@ export default function GastosPage() {
   const handleDeleteCategoria = async () => {
     if (!deleteConfirm) return;
     try {
-      await fetch('/api/gastos/categorias', {
+      const res = await fetch('/api/gastos/categorias', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: deleteConfirm.id }),
       });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error || 'Error al eliminar la categoría');
+        return;
+      }
       setDeleteConfirm(null);
       loadData();
       toast.success('Categoría eliminada');
-    } catch {
+    } catch (error) {
       toast.error('Error al eliminar la categoría');
     }
   };

@@ -92,11 +92,16 @@ export default function RecetasPage() {
   async function handleDelete() {
     if (deleteConfirm === null) return;
     try {
-      await fetch('/api/recetas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deleteConfirm }) });
+      const res = await fetch('/api/recetas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deleteConfirm }) });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error || 'Error al eliminar la receta');
+        return;
+      }
       setDeleteConfirm(null);
       load();
       toast.success('Receta eliminada');
-    } catch {
+    } catch (error) {
       toast.error('Error al eliminar la receta');
     }
   }
