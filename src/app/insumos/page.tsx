@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2, Search, X, Save } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface Insumo {
   id: number; nombre: string; categoria_id: number; categoria_nombre: string;
@@ -43,20 +44,31 @@ export default function InsumosPage() {
   }, {});
 
   async function handleSave() {
-    if (editing) {
-      await fetch('/api/insumos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, ...form }) });
-    } else {
-      await fetch('/api/insumos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+    try {
+      const isEdit = !!editing;
+      if (isEdit) {
+        await fetch('/api/insumos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing!.id, ...form }) });
+      } else {
+        await fetch('/api/insumos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      }
+      setEditing(null);
+      setAdding(false);
+      load();
+      toast.success(isEdit ? 'Insumo actualizado' : 'Insumo creado');
+    } catch {
+      toast.error('Error al guardar el insumo');
     }
-    setEditing(null);
-    setAdding(false);
-    load();
   }
 
   async function handleDelete(id: number) {
     if (!confirm('Eliminar este insumo?')) return;
-    await fetch('/api/insumos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
-    load();
+    try {
+      await fetch('/api/insumos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      load();
+      toast.success('Insumo eliminado');
+    } catch {
+      toast.error('Error al eliminar el insumo');
+    }
   }
 
   function startEdit(i: Insumo) {

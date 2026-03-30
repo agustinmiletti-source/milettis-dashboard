@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Save, Plus, Trash2, ChevronLeft, ChevronRight, TrendingUp, DollarSign, Calculator, Package } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface GastoCategoria {
   id: number;
@@ -98,44 +99,59 @@ export default function GastosPage() {
 
   const handleSave = async () => {
     setSaving(true);
-    const gastos = categorias.map(c => ({
-      gasto_id: c.gasto_id,
-      gasto_categoria_id: c.id,
-      monto: c.monto,
-      notas: c.notas,
-    }));
-    await fetch('/api/gastos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mes, gastos }),
-    });
+    try {
+      const gastos = categorias.map(c => ({
+        gasto_id: c.gasto_id,
+        gasto_categoria_id: c.id,
+        monto: c.monto,
+        notas: c.notas,
+      }));
+      await fetch('/api/gastos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mes, gastos }),
+      });
+      setSaved(true);
+      setEditedRows(new Set());
+      loadData();
+      toast.success('Gastos guardados');
+    } catch {
+      toast.error('Error al guardar los gastos');
+    }
     setSaving(false);
-    setSaved(true);
-    setEditedRows(new Set());
-    loadData();
   };
 
   const handleAddCategoria = async () => {
     if (!newCatNombre.trim()) return;
-    await fetch('/api/gastos/categorias', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: newCatNombre, emoji: newCatEmoji }),
-    });
-    setNewCatNombre('');
-    setNewCatEmoji('📋');
-    setShowAddCat(false);
-    loadData();
+    try {
+      await fetch('/api/gastos/categorias', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: newCatNombre, emoji: newCatEmoji }),
+      });
+      setNewCatNombre('');
+      setNewCatEmoji('📋');
+      setShowAddCat(false);
+      loadData();
+      toast.success('Categoría creada');
+    } catch {
+      toast.error('Error al crear la categoría');
+    }
   };
 
   const handleDeleteCategoria = async (id: number, nombre: string) => {
     if (!confirm(`¿Eliminar la categoría "${nombre}" y todos sus gastos?`)) return;
-    await fetch('/api/gastos/categorias', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    loadData();
+    try {
+      await fetch('/api/gastos/categorias', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      loadData();
+      toast.success('Categoría eliminada');
+    } catch {
+      toast.error('Error al eliminar la categoría');
+    }
   };
 
   const copyPrevMonth = async () => {
@@ -143,7 +159,7 @@ export default function GastosPage() {
     const res = await fetch(`/api/gastos?mes=${prev}`);
     const data = await res.json();
     if (!data.categorias || data.categorias.every((c: GastoCategoria) => c.monto === 0)) {
-      alert('No hay datos del mes anterior para copiar');
+      toast.warning('No hay datos del mes anterior para copiar');
       return;
     }
     setCategorias(prevCats => prevCats.map(cat => {

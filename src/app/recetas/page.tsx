@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface Ingrediente {
   id: number; insumo_id: number; cantidad: number; unidad: string;
@@ -52,20 +53,31 @@ export default function RecetasPage() {
   }
 
   async function handleSave() {
-    const validIngs = formIngs.filter(i => i.insumo_id && i.cantidad > 0);
-    const payload = { ...formMain, ingredientes: validIngs };
-    if (editing) {
-      await fetch('/api/recetas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, ...payload }) });
-    } else {
-      await fetch('/api/recetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    try {
+      const isEdit = !!editing;
+      const validIngs = formIngs.filter(i => i.insumo_id && i.cantidad > 0);
+      const payload = { ...formMain, ingredientes: validIngs };
+      if (isEdit) {
+        await fetch('/api/recetas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing!.id, ...payload }) });
+      } else {
+        await fetch('/api/recetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      }
+      setEditing(null); setAdding(false); load();
+      toast.success(isEdit ? 'Receta actualizada' : 'Receta creada');
+    } catch {
+      toast.error('Error al guardar la receta');
     }
-    setEditing(null); setAdding(false); load();
   }
 
   async function handleDelete(id: number) {
     if (!confirm('Eliminar esta receta?')) return;
-    await fetch('/api/recetas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
-    load();
+    try {
+      await fetch('/api/recetas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      load();
+      toast.success('Receta eliminada');
+    } catch {
+      toast.error('Error al eliminar la receta');
+    }
   }
 
   const showForm = editing || adding;

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2, X, Save } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; }
 interface Componente { id: number; mezcla_id: number; insumo_id: number; insumo_nombre: string; gramos: number; precio_por_g: number; }
@@ -48,19 +49,30 @@ export default function MezclasPage() {
   }
 
   async function handleSave() {
-    const validComps = formComps.filter(c => c.insumo_id && c.gramos > 0);
-    if (editing) {
-      await fetch('/api/mezclas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, nombre: formNombre, componentes: validComps }) });
-    } else {
-      await fetch('/api/mezclas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: formNombre, componentes: validComps }) });
+    try {
+      const isEdit = !!editing;
+      const validComps = formComps.filter(c => c.insumo_id && c.gramos > 0);
+      if (isEdit) {
+        await fetch('/api/mezclas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing!.id, nombre: formNombre, componentes: validComps }) });
+      } else {
+        await fetch('/api/mezclas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: formNombre, componentes: validComps }) });
+      }
+      setEditing(null); setAdding(false); load();
+      toast.success(isEdit ? 'Mezcla actualizada' : 'Mezcla creada');
+    } catch {
+      toast.error('Error al guardar la mezcla');
     }
-    setEditing(null); setAdding(false); load();
   }
 
   async function handleDelete(id: number) {
     if (!confirm('Eliminar esta mezcla?')) return;
-    await fetch('/api/mezclas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
-    load();
+    try {
+      await fetch('/api/mezclas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      load();
+      toast.success('Mezcla eliminada');
+    } catch {
+      toast.error('Error al eliminar la mezcla');
+    }
   }
 
   const showForm = editing || adding;

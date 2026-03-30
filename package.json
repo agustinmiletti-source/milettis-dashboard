@@ -15,7 +15,8 @@
     "next": "^15.5.14",
     "react": "^19",
     "react-dom": "^19",
-    "recharts": "^2"
+    "recharts": "^2",
+    "sonner": "^2.0.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Save, Plus, Trash2, ChevronLeft, ChevronRight, TrendingUp, DollarSign, ArrowUpDown, Store } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface IngresoCategoria {
   id: number;
@@ -99,44 +100,59 @@ export default function IngresosPage() {
 
   const handleSave = async () => {
     setSaving(true);
-    const ingresos = categorias.map(c => ({
-      ingreso_id: c.ingreso_id,
-      ingreso_categoria_id: c.id,
-      monto: c.monto,
-      notas: c.notas,
-    }));
-    await fetch('/api/ingresos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mes, ingresos }),
-    });
+    try {
+      const ingresos = categorias.map(c => ({
+        ingreso_id: c.ingreso_id,
+        ingreso_categoria_id: c.id,
+        monto: c.monto,
+        notas: c.notas,
+      }));
+      await fetch('/api/ingresos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mes, ingresos }),
+      });
+      setSaved(true);
+      setEditedRows(new Set());
+      loadData();
+      toast.success('Ingresos guardados');
+    } catch {
+      toast.error('Error al guardar los ingresos');
+    }
     setSaving(false);
-    setSaved(true);
-    setEditedRows(new Set());
-    loadData();
   };
 
   const handleAddCategoria = async () => {
     if (!newCatNombre.trim()) return;
-    await fetch('/api/ingresos/categorias', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: newCatNombre, emoji: newCatEmoji }),
-    });
-    setNewCatNombre('');
-    setNewCatEmoji('📋');
-    setShowAddCat(false);
-    loadData();
+    try {
+      await fetch('/api/ingresos/categorias', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: newCatNombre, emoji: newCatEmoji }),
+      });
+      setNewCatNombre('');
+      setNewCatEmoji('📋');
+      setShowAddCat(false);
+      loadData();
+      toast.success('Canal creado');
+    } catch {
+      toast.error('Error al crear el canal');
+    }
   };
 
   const handleDeleteCategoria = async (id: number, nombre: string) => {
     if (!confirm(`¿Eliminar "${nombre}" y todos sus ingresos?`)) return;
-    await fetch('/api/ingresos/categorias', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    loadData();
+    try {
+      await fetch('/api/ingresos/categorias', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      loadData();
+      toast.success('Canal eliminado');
+    } catch {
+      toast.error('Error al eliminar el canal');
+    }
   };
 
   const copyPrevMonth = async () => {
@@ -144,7 +160,7 @@ export default function IngresosPage() {
     const res = await fetch(`/api/ingresos?mes=${prev}`);
     const data = await res.json();
     if (!data.categorias || data.categorias.every((c: IngresoCategoria) => c.monto === 0)) {
-      alert('No hay datos del mes anterior para copiar');
+      toast.warning('No hay datos del mes anterior para copiar');
       return;
     }
     setCategorias(prevCats => prevCats.map(cat => {
