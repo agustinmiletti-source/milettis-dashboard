@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { InsumoSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { ValidatedInput } from '@/components/ValidatedInput';
+import { NumberInput } from '@/components/NumberInput';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 
@@ -27,6 +29,7 @@ export default function InsumosPage() {
   const [editing, setEditing] = useState<Insumo | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ nombre: '', categoria_id: 0, presentacion: '', cantidad: 1, unidad: 'g', precio_presentacion: 0, proveedor: '', notas: '' });
+  const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const { errors, validate, clearError } = useFormValidation(InsumoSchema);
 
   const load = useCallback(() => {
@@ -79,10 +82,11 @@ export default function InsumosPage() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm('Eliminar este insumo?')) return;
+  async function handleDelete() {
+    if (deleteConfirm === null) return;
     try {
-      await fetch('/api/insumos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      await fetch('/api/insumos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deleteConfirm }) });
+      setDeleteConfirm(null);
       load();
       toast.success('Insumo eliminado');
     } catch {
@@ -167,11 +171,10 @@ export default function InsumosPage() {
                 />
               </div>
               <div>
-                <ValidatedInput
+                <NumberInput
                   label="Cantidad"
-                  type="number"
-                  value={form.cantidad}
-                  onChange={e => { setForm({ ...form, cantidad: Number(e.target.value) }); clearError('cantidad'); }}
+                  value={form.cantidad || ''}
+                  onChange={e => { setForm({ ...form, cantidad: e.target.value === '' ? 0 : Number(e.target.value) }); clearError('cantidad'); }}
                   error={errors.cantidad}
                 />
               </div>
@@ -191,11 +194,10 @@ export default function InsumosPage() {
                 {errors.unidad && <p className="text-red-500 text-xs mt-1">{errors.unidad}</p>}
               </div>
               <div>
-                <ValidatedInput
+                <NumberInput
                   label="Precio Presentación ($)"
-                  type="number"
-                  value={form.precio_presentacion}
-                  onChange={e => { setForm({ ...form, precio_presentacion: Number(e.target.value) }); clearError('precio_presentacion'); }}
+                  value={form.precio_presentacion || ''}
+                  onChange={e => { setForm({ ...form, precio_presentacion: e.target.value === '' ? 0 : Number(e.target.value) }); clearError('precio_presentacion'); }}
                   error={errors.precio_presentacion}
                 />
               </div>
@@ -232,6 +234,19 @@ export default function InsumosPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Delete confirmation dialog */}
+      {deleteConfirm !== null && (
+        <ConfirmDialog
+          title="Eliminar Insumo"
+          message="¿Estás seguro de que quieres eliminar este insumo? Esta acción no se puede deshacer."
+          confirmText="Eliminar"
+          cancelText="Cancelar"
+          isDangerous={true}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteConfirm(null)}
+        />
       )}
 
       {/* Table by category or empty state */}
@@ -275,7 +290,7 @@ export default function InsumosPage() {
                       <td className="px-4 py-2 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1">
                           <button onClick={() => startEdit(i)} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
-                          <button onClick={() => handleDelete(i.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                          <button onClick={() => setDeleteConfirm(i.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
                         </div>
                       </td>
                     </tr>

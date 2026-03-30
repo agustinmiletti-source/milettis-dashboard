@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, X, Save, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { MezclaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 
@@ -21,6 +22,7 @@ export default function MezclasPage() {
   const [adding, setAdding] = useState(false);
   const [formNombre, setFormNombre] = useState('');
   const [formComps, setFormComps] = useState<{ insumo_id: number; gramos: number }[]>([]);
+  const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const { errors, validate } = useFormValidation(MezclaSchema);
 
   const load = useCallback(() => {
@@ -83,10 +85,11 @@ export default function MezclasPage() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm('Eliminar esta mezcla?')) return;
+  async function handleDelete() {
+    if (deleteConfirm === null) return;
     try {
-      await fetch('/api/mezclas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      await fetch('/api/mezclas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deleteConfirm }) });
+      setDeleteConfirm(null);
       load();
       toast.success('Mezcla eliminada');
     } catch {
@@ -98,6 +101,19 @@ export default function MezclasPage() {
 
   return (
     <div className="space-y-6">
+      {/* Delete confirmation dialog */}
+      {deleteConfirm !== null && (
+        <ConfirmDialog
+          title="Eliminar Mezcla"
+          message="¿Estás seguro de que quieres eliminar esta mezcla? Esta acción no se puede deshacer."
+          confirmText="Eliminar"
+          cancelText="Cancelar"
+          isDangerous={true}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteConfirm(null)}
+        />
+      )}
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Mezclas y Bases</h1>
@@ -128,7 +144,7 @@ export default function MezclasPage() {
                       <option value="">Seleccionar insumo...</option>
                       {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
                     </select>
-                    <input type="number" value={comp.gramos || ''} onChange={e => { const nc = [...formComps]; nc[idx].gramos = Number(e.target.value); setFormComps(nc); }} placeholder="Gramos" className="w-28 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                    <input type="number" value={comp.gramos || ''} onChange={e => { const nc = [...formComps]; nc[idx].gramos = e.target.value === '' ? 0 : Number(e.target.value); setFormComps(nc); }} placeholder="Gramos" className="w-28 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                     <button onClick={() => setFormComps(formComps.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
                   </div>
                 ))}
@@ -166,7 +182,7 @@ export default function MezclasPage() {
                 <h3 className="font-semibold text-purple-900">{m.nombre}</h3>
                 <div className="flex gap-1">
                   <button onClick={() => startEdit(m)} className="p-1.5 hover:bg-purple-100 rounded-lg"><Pencil size={14} className="text-purple-600" /></button>
-                  <button onClick={() => handleDelete(m.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                  <button onClick={() => setDeleteConfirm(m.id)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
                 </div>
               </div>
               <div className="p-4">

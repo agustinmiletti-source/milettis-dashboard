@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Save, Plus, Trash2, ChevronLeft, ChevronRight, TrendingUp, DollarSign, ArrowUpDown, Store } from 'lucide-react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 
@@ -68,6 +69,7 @@ export default function IngresosPage() {
   const [newCatNombre, setNewCatNombre] = useState('');
   const [newCatEmoji, setNewCatEmoji] = useState('📋');
   const [editedRows, setEditedRows] = useState<Set<number>>(new Set());
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; nombre: string } | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -142,14 +144,15 @@ export default function IngresosPage() {
     }
   };
 
-  const handleDeleteCategoria = async (id: number, nombre: string) => {
-    if (!confirm(`¿Eliminar "${nombre}" y todos sus ingresos?`)) return;
+  const handleDeleteCategoria = async () => {
+    if (!deleteConfirm) return;
     try {
       await fetch('/api/ingresos/categorias', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id: deleteConfirm.id }),
       });
+      setDeleteConfirm(null);
       loadData();
       toast.success('Canal eliminado');
     } catch {
@@ -185,6 +188,19 @@ export default function IngresosPage() {
 
   return (
     <div className="space-y-6">
+      {/* Delete confirmation dialog */}
+      {deleteConfirm !== null && (
+        <ConfirmDialog
+          title="Eliminar Canal"
+          message={`¿Estás seguro de que quieres eliminar el canal "${deleteConfirm.nombre}" y todos sus ingresos? Esta acción no se puede deshacer.`}
+          confirmText="Eliminar"
+          cancelText="Cancelar"
+          isDangerous={true}
+          onConfirm={handleDeleteCategoria}
+          onCancel={() => setDeleteConfirm(null)}
+        />
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -358,7 +374,7 @@ export default function IngresosPage() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <button onClick={() => handleDeleteCategoria(cat.id, cat.nombre)}
+                        <button onClick={() => setDeleteConfirm({ id: cat.id, nombre: cat.nombre })}
                           className="text-gray-300 hover:text-red-500 transition" title="Eliminar canal">
                           <Trash2 size={16} />
                         </button>

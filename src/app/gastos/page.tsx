@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Save, Plus, Trash2, ChevronLeft, ChevronRight, TrendingUp, DollarSign, Calculator, Package } from 'lucide-react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 
@@ -61,6 +62,7 @@ export default function GastosPage() {
   const [newCatNombre, setNewCatNombre] = useState('');
   const [newCatEmoji, setNewCatEmoji] = useState('📋');
   const [editedRows, setEditedRows] = useState<Set<number>>(new Set());
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; nombre: string } | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -141,14 +143,15 @@ export default function GastosPage() {
     }
   };
 
-  const handleDeleteCategoria = async (id: number, nombre: string) => {
-    if (!confirm(`¿Eliminar la categoría "${nombre}" y todos sus gastos?`)) return;
+  const handleDeleteCategoria = async () => {
+    if (!deleteConfirm) return;
     try {
       await fetch('/api/gastos/categorias', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id: deleteConfirm.id }),
       });
+      setDeleteConfirm(null);
       loadData();
       toast.success('Categoría eliminada');
     } catch {
@@ -177,6 +180,19 @@ export default function GastosPage() {
 
   return (
     <div className="space-y-6">
+      {/* Delete confirmation dialog */}
+      {deleteConfirm !== null && (
+        <ConfirmDialog
+          title="Eliminar Categoría"
+          message={`¿Estás seguro de que quieres eliminar la categoría "${deleteConfirm.nombre}" y todos sus gastos? Esta acción no se puede deshacer.`}
+          confirmText="Eliminar"
+          cancelText="Cancelar"
+          isDangerous={true}
+          onConfirm={handleDeleteCategoria}
+          onCancel={() => setDeleteConfirm(null)}
+        />
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -349,7 +365,7 @@ export default function GastosPage() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <button onClick={() => handleDeleteCategoria(cat.id, cat.nombre)}
+                        <button onClick={() => setDeleteConfirm({ id: cat.id, nombre: cat.nombre })}
                           className="text-gray-300 hover:text-red-500 transition" title="Eliminar categoría">
                           <Trash2 size={16} />
                         </button>

@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed 
 import { toast } from 'sonner';
 import { RecetaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 
@@ -35,6 +36,7 @@ export default function RecetasPage() {
   const [adding, setAdding] = useState(false);
   const [formMain, setFormMain] = useState({ nombre: '', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
+  const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const { errors, validate } = useFormValidation(RecetaSchema);
 
   const load = useCallback(() => {
@@ -87,10 +89,11 @@ export default function RecetasPage() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm('Eliminar esta receta?')) return;
+  async function handleDelete() {
+    if (deleteConfirm === null) return;
     try {
-      await fetch('/api/recetas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      await fetch('/api/recetas', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deleteConfirm }) });
+      setDeleteConfirm(null);
       load();
       toast.success('Receta eliminada');
     } catch {
@@ -112,6 +115,19 @@ export default function RecetasPage() {
         </button>
       </div>
 
+      {/* Delete confirmation dialog */}
+      {deleteConfirm !== null && (
+        <ConfirmDialog
+          title="Eliminar Receta"
+          message="¿Estás seguro de que quieres eliminar esta receta? Esta acción no se puede deshacer."
+          confirmText="Eliminar"
+          cancelText="Cancelar"
+          isDangerous={true}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteConfirm(null)}
+        />
+      )}
+
       {showForm && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4" onClick={() => { setEditing(null); setAdding(false); }}>
           <div className="bg-white rounded-xl p-4 sm:p-6 w-full max-w-2xl shadow-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
@@ -127,23 +143,23 @@ export default function RecetasPage() {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-500">Precio de Venta ($)</label>
-                  <input type="number" value={formMain.precio_venta || ''} onChange={e => setFormMain({ ...formMain, precio_venta: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                  <input type="number" value={formMain.precio_venta || ''} onChange={e => setFormMain({ ...formMain, precio_venta: e.target.value === '' ? 0 : Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-500">Unidades que rinde</label>
-                  <input type="number" value={formMain.unidades_rinde || ''} onChange={e => setFormMain({ ...formMain, unidades_rinde: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                  <input type="number" value={formMain.unidades_rinde || ''} onChange={e => setFormMain({ ...formMain, unidades_rinde: e.target.value === '' ? 0 : Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-500">Costo Envase ($)</label>
-                  <input type="number" value={formMain.costo_envase || ''} onChange={e => setFormMain({ ...formMain, costo_envase: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                  <input type="number" value={formMain.costo_envase || ''} onChange={e => setFormMain({ ...formMain, costo_envase: e.target.value === '' ? 0 : Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-500">Otros Costos ($)</label>
-                  <input type="number" value={formMain.otros_costos || ''} onChange={e => setFormMain({ ...formMain, otros_costos: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                  <input type="number" value={formMain.otros_costos || ''} onChange={e => setFormMain({ ...formMain, otros_costos: e.target.value === '' ? 0 : Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-500">Unidades vendidas/día</label>
-                  <input type="number" value={formMain.unidades_vendidas_dia || ''} onChange={e => setFormMain({ ...formMain, unidades_vendidas_dia: Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                  <input type="number" value={formMain.unidades_vendidas_dia || ''} onChange={e => setFormMain({ ...formMain, unidades_vendidas_dia: e.target.value === '' ? 0 : Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
                 </div>
               </div>
 
@@ -156,7 +172,7 @@ export default function RecetasPage() {
                         <option value="">Seleccionar insumo...</option>
                         {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
                       </select>
-                      <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = Number(e.target.value); setFormIngs(n); }} placeholder="Cant." className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                      <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = e.target.value === '' ? 0 : Number(e.target.value); setFormIngs(n); }} placeholder="Cant." className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                       <select value={ing.unidad} onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }} className="w-16 border border-gray-200 rounded-lg px-3 py-2 text-sm">
                         <option value="g">g</option>
                         <option value="kg">kg</option>
@@ -216,7 +232,7 @@ export default function RecetasPage() {
                   <span className="text-xs">{estado}</span>
                   <div className="flex gap-1">
                     <button onClick={e => { e.stopPropagation(); startEdit(r); }} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
-                    <button onClick={e => { e.stopPropagation(); handleDelete(r.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                    <button onClick={e => { e.stopPropagation(); setDeleteConfirm(r.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
                   </div>
                   {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
                 </div>
