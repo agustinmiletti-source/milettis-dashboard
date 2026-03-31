@@ -1,5 +1,5 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextConfig from "eslint-config-next.js";
+import nextConfig from "eslint-config-next";
 
 const eslintConfig = defineConfig([
   ...nextConfig,
