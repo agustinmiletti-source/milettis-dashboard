@@ -13,10 +13,15 @@ interface Ingrediente {
   insumo_nombre: string; precio_unitario: number; costo: number;
 }
 
+interface Composicion {
+  receta_id: number; receta_nombre: string; cantidad: number; costo_unitario: number;
+}
+
 interface Receta {
-  id: number; nombre: string; costo_envase: number; otros_costos: number;
+  id: number; nombre: string; tipo?: string; costo_envase: number; otros_costos: number;
   precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number;
-  ingredientes: Ingrediente[]; costo_ingredientes: number; costo_total: number;
+  ingredientes: Ingrediente[]; composiciones?: Composicion[];
+  costo_ingredientes: number; costo_total: number;
   costo_por_unidad: number; ganancia: number | null; margen: number | null;
 }
 
@@ -34,8 +39,10 @@ export default function RecetasPage() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Receta | null>(null);
   const [adding, setAdding] = useState(false);
-  const [formMain, setFormMain] = useState({ nombre: '', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+  const [formMain, setFormMain] = useState({ nombre: '', tipo: 'simple' as const, costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
+  const [formComps, setFormComps] = useState<{ receta_id: number; cantidad: number }[]>([]);
+  const [costoPrevio, setCostoPrevio] = useState<any>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const { errors, validate } = useFormValidation(RecetaSchema);
 
@@ -49,20 +56,47 @@ export default function RecetasPage() {
 
   function startAdd() {
     setAdding(true); setEditing(null);
-    setFormMain({ nombre: '', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+    setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
     setFormIngs([{ insumo_id: 0, cantidad: 0, unidad: 'g' }]);
+    setFormComps([]);
+    setCostoPrevio(null);
   }
 
   function startEdit(r: Receta) {
     setEditing(r); setAdding(false);
-    setFormMain({ nombre: r.nombre, costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia });
+    setFormMain({ nombre: r.nombre, tipo: r.tipo as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia });
     setFormIngs(r.ingredientes.map(i => ({ insumo_id: i.insumo_id, cantidad: i.cantidad, unidad: i.unidad })));
+    setFormComps((r.composiciones || []).map(c => ({ receta_id: c.receta_id, cantidad: c.cantidad })));
+    setCostoPrevio(null);
+  }
+
+  async function calcularCostoComposicion() {
+    if (formMain.tipo !== 'compuesta' || formComps.length === 0) return;
+    try {
+      const res = await fetch('/api/recetas/composiciones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          componentes: formComps.filter(c => c.receta_id > 0),
+          costo_envase: formMain.costo_envase,
+          otros_costos: formMain.otros_costos,
+          unidades_rinde: formMain.unidades_rinde
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCostoPrevio(data);
+      }
+    } catch {
+      // Silently fail on preview calculation
+    }
   }
 
   async function handleSave() {
     try {
-      const validIngs = formIngs.filter(i => i.insumo_id && i.cantidad > 0);
-      const payload = { ...formMain, ingredientes: validIngs };
+      const validIngs = formMain.tipo === 'simple' ? formIngs.filter(i => i.insumo_id && i.cantidad > 0) : [];
+      const validComps = formMain.tipo === 'compuesta' ? formComps.filter(c => c.receta_id > 0 && c.cantidad > 0) : [];
+      const payload = { ...formMain, ingredientes: validIngs, composiciones: validComps };
       if (!validate(payload)) return;
 
       const isEdit = !!editing;
@@ -141,6 +175,33 @@ export default function RecetasPage() {
               <button onClick={() => { setEditing(null); setAdding(false); }}><X size={20} className="text-gray-400" /></button>
             </div>
             <div className="space-y-4">
+              {/* Type toggle */}
+              <div className="border-b pb-4">
+                <label className="text-xs font-medium text-gray-500 mb-3 block">Tipo de Receta</label>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => { setFormMain({ ...formMain, tipo: 'simple' }); setFormComps([]); }}
+                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                      formMain.tipo === 'simple'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Receta Simple
+                  </button>
+                  <button
+                    onClick={() => { setFormMain({ ...formMain, tipo: 'compuesta' }); setFormIngs([]); }}
+                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                      formMain.tipo === 'compuesta'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    Receta Compuesta
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="text-xs font-medium text-gray-500">Nombre del producto</label>
@@ -168,31 +229,118 @@ export default function RecetasPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (hasta 20)</label>
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {formIngs.map((ing, idx) => (
-                    <div key={idx} className="flex gap-2 flex-wrap sm:flex-nowrap">
-                      <select value={ing.insumo_id} onChange={e => { const n = [...formIngs]; n[idx].insumo_id = Number(e.target.value); setFormIngs(n); }} className="flex-1 min-w-[150px] border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                        <option value="">Seleccionar insumo...</option>
-                        {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
-                      </select>
-                      <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = e.target.value === '' ? 0 : Number(e.target.value); setFormIngs(n); }} placeholder="Cant." className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
-                      <select value={ing.unidad} onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }} className="w-16 border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                        <option value="g">g</option>
-                        <option value="kg">kg</option>
-                        <option value="ml">ml</option>
-                        <option value="l">l</option>
-                        <option value="u">u</option>
-                      </select>
-                      <button onClick={() => setFormIngs(formIngs.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg flex-shrink-0"><Trash2 size={14} className="text-red-400" /></button>
-                    </div>
-                  ))}
+              {/* Ingredientes section - for simple recipes */}
+              {formMain.tipo === 'simple' && (
+                <div>
+                  <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (hasta 20)</label>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {formIngs.map((ing, idx) => (
+                      <div key={idx} className="flex gap-2 flex-wrap sm:flex-nowrap">
+                        <select value={ing.insumo_id} onChange={e => { const n = [...formIngs]; n[idx].insumo_id = Number(e.target.value); setFormIngs(n); }} className="flex-1 min-w-[150px] border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                          <option value="">Seleccionar insumo...</option>
+                          {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                        </select>
+                        <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = e.target.value === '' ? 0 : Number(e.target.value); setFormIngs(n); }} placeholder="Cant." className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                        <select value={ing.unidad} onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }} className="w-16 border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                          <option value="g">g</option>
+                          <option value="kg">kg</option>
+                          <option value="ml">ml</option>
+                          <option value="l">l</option>
+                          <option value="u">u</option>
+                        </select>
+                        <button onClick={() => setFormIngs(formIngs.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg flex-shrink-0"><Trash2 size={14} className="text-red-400" /></button>
+                      </div>
+                    ))}
+                  </div>
+                  {formIngs.length < 20 && (
+                    <button onClick={() => setFormIngs([...formIngs, { insumo_id: 0, cantidad: 0, unidad: 'g' }])} className="text-sm text-emerald-600 hover:text-emerald-700 font-medium mt-2 block">+ Agregar ingrediente</button>
+                  )}
                 </div>
-                {formIngs.length < 20 && (
-                  <button onClick={() => setFormIngs([...formIngs, { insumo_id: 0, cantidad: 0, unidad: 'g' }])} className="text-sm text-emerald-600 hover:text-emerald-700 font-medium mt-2 block">+ Agregar ingrediente</button>
-                )}
-              </div>
+              )}
+
+              {/* Composiciones section - for composed recipes */}
+              {formMain.tipo === 'compuesta' && (
+                <div>
+                  <label className="text-xs font-medium text-gray-500 mb-2 block">Componentes de Receta</label>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {formComps.map((comp, idx) => (
+                      <div key={idx} className="flex gap-2 items-center">
+                        <select
+                          value={comp.receta_id}
+                          onChange={e => {
+                            const n = [...formComps];
+                            n[idx].receta_id = Number(e.target.value);
+                            setFormComps(n);
+                            setTimeout(calcularCostoComposicion, 100);
+                          }}
+                          className="flex-1 min-w-[150px] border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                        >
+                          <option value="">Seleccionar receta...</option>
+                          {recetas
+                            .filter(r => (r.tipo || 'simple') === 'simple' && (!editing || r.id !== editing.id))
+                            .map(r => (
+                              <option key={r.id} value={r.id}>
+                                {r.nombre} ({fmt(r.costo_por_unidad)})
+                              </option>
+                            ))}
+                        </select>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={comp.cantidad || ''}
+                          onChange={e => {
+                            const n = [...formComps];
+                            n[idx].cantidad = e.target.value === '' ? 0 : Number(e.target.value);
+                            setFormComps(n);
+                            setTimeout(calcularCostoComposicion, 100);
+                          }}
+                          placeholder="Cant."
+                          className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                        />
+                        <button
+                          onClick={() => {
+                            setFormComps(formComps.filter((_, i) => i !== idx));
+                            setTimeout(calcularCostoComposicion, 100);
+                          }}
+                          className="p-2 hover:bg-red-50 rounded-lg"
+                        >
+                          <Trash2 size={14} className="text-red-400" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {formComps.length < 5 && (
+                    <button
+                      onClick={() => {
+                        setFormComps([...formComps, { receta_id: 0, cantidad: 1 }]);
+                        setTimeout(calcularCostoComposicion, 100);
+                      }}
+                      className="text-sm text-emerald-600 hover:text-emerald-700 font-medium mt-2 block"
+                    >
+                      + Agregar componente
+                    </button>
+                  )}
+
+                  {/* Cost preview for composed recipe */}
+                  {costoPrevio && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mt-3">
+                      <div className="text-xs text-blue-600 font-medium mb-2">Costo estimado:</div>
+                      <div className="space-y-1 text-sm">
+                        {costoPrevio.detalles.map((d: any, i: number) => (
+                          <div key={i} className="flex justify-between text-gray-600">
+                            <span>{d.cantidad}x {d.receta_nombre}:</span>
+                            <span>{fmt(d.costo_total)}</span>
+                          </div>
+                        ))}
+                        <div className="border-t border-blue-200 pt-1 flex justify-between font-bold text-blue-700">
+                          <span>Total por unidad:</span>
+                          <span>{fmt(costoPrevio.costo_por_unidad)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             <div className="flex justify-end gap-2 mt-4">
               <button onClick={() => { setEditing(null); setAdding(false); }} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
@@ -225,7 +373,14 @@ export default function RecetasPage() {
               <div className="px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50" onClick={() => setExpanded(isExpanded ? null : r.id)}>
                 <div className="flex items-center gap-4">
                   <div>
-                    <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
+                      {r.tipo === 'compuesta' && r.composiciones && (
+                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                          {r.composiciones.map(c => `${c.cantidad}x ${c.receta_nombre}`).join(', ')}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex gap-4 text-xs text-gray-500 mt-0.5">
                       <span>Costo: {fmt(r.costo_por_unidad)}</span>
                       <span>Venta: {r.precio_venta ? fmt(r.precio_venta) : '-'}</span>
@@ -250,30 +405,66 @@ export default function RecetasPage() {
                 const margenReal = r.precio_venta ? (r.precio_venta - costoRealTotal) / r.precio_venta : null;
                 return (
                 <div className="border-t border-gray-100 p-4">
-                  <ResponsiveTable>
-                    <table className="w-full text-sm mb-4">
-                      <thead>
-                        <tr className="text-xs text-gray-500 border-b border-gray-100">
-                          <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
-                          <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
-                          <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
-                          <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
-                          <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {r.ingredientes.map(ing => (
-                          <tr key={ing.id} className="border-b border-gray-50">
-                            <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
-                            <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
-                            <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
-                            <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
-                            <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
+                  {/* Show composition breakdown if composed recipe */}
+                  {r.tipo === 'compuesta' && r.composiciones && r.composiciones.length > 0 && (
+                    <>
+                      <ResponsiveTable>
+                        <table className="w-full text-sm mb-4">
+                          <thead>
+                            <tr className="text-xs text-gray-500 border-b border-gray-100">
+                              <th className="text-left pb-1.5 font-medium whitespace-nowrap">Componente</th>
+                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Unit.</th>
+                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {r.composiciones.map((comp, idx) => (
+                              <tr key={idx} className="border-b border-gray-50">
+                                <td className="py-1.5 whitespace-nowrap">{comp.receta_nombre}</td>
+                                <td className="py-1.5 text-right whitespace-nowrap">{comp.cantidad}</td>
+                                <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(comp.costo_unitario)}</td>
+                                <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(comp.cantidad * comp.costo_unitario)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </ResponsiveTable>
+
+                      <div className="bg-blue-50 rounded-lg p-3 mb-4">
+                        <div className="text-xs text-blue-600 font-medium">Costo Componentes</div>
+                        <div className="text-lg font-bold text-blue-700">{fmt(r.composiciones.reduce((sum: number, c: any) => sum + (c.cantidad * c.costo_unitario), 0))}</div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Show ingredients for simple recipes */}
+                  {r.tipo !== 'compuesta' && r.ingredientes.length > 0 && (
+                    <ResponsiveTable>
+                      <table className="w-full text-sm mb-4">
+                        <thead>
+                          <tr className="text-xs text-gray-500 border-b border-gray-100">
+                            <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
+                            <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                            <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
+                            <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
+                            <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </ResponsiveTable>
+                        </thead>
+                        <tbody>
+                          {r.ingredientes.map(ing => (
+                            <tr key={ing.id} className="border-b border-gray-50">
+                              <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
+                              <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
+                              <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
+                              <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
+                              <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </ResponsiveTable>
+                  )}
 
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div className="bg-amber-50 rounded-lg p-3">

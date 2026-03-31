@@ -13,6 +13,7 @@ export const InsumoSchema = z.object({
 
 export const RecetaSchema = z.object({
   nombre: z.string().min(1, "Nombre obligatorio").max(100, "Máximo 100 caracteres"),
+  tipo: z.enum(['simple', 'compuesta']).default('simple'),
   costo_envase: z.number().min(0, "No puede ser negativo").optional().default(0),
   otros_costos: z.number().min(0, "No puede ser negativo").optional().default(0),
   precio_venta: z.number().min(0, "No puede ser negativo").optional().default(0),
@@ -22,7 +23,49 @@ export const RecetaSchema = z.object({
     insumo_id: z.number().min(1, "Selecciona un insumo"),
     cantidad: z.number().min(0.01, "Cantidad debe ser mayor a 0"),
     unidad: z.string().min(1),
-  })).min(1, "Agrega al menos un ingrediente"),
+  })).optional().default([]),
+  composiciones: z.array(z.object({
+    receta_id: z.number().min(1, "Selecciona una receta"),
+    cantidad: z.number().min(0.01, "Cantidad debe ser mayor a 0"),
+  })).optional().default([]),
+}).superRefine((data, ctx) => {
+  if (data.tipo === 'simple' && (!data.ingredientes || data.ingredientes.length === 0)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ingredientes'],
+      message: 'Agrega al menos un ingrediente'
+    });
+  }
+
+  if (data.tipo === 'compuesta' && (!data.composiciones || data.composiciones.length === 0)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['composiciones'],
+      message: 'Las recetas compuestas deben tener al menos un componente'
+    });
+  }
+
+  if (data.tipo === 'simple' && data.composiciones && data.composiciones.length > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['composiciones'],
+      message: 'Las recetas simples no pueden tener componentes'
+    });
+  }
+
+  if (data.tipo === 'compuesta' && data.ingredientes && data.ingredientes.length > 0) {
+    // Composed recipes can have ingredients, but it's optional
+  }
+
+  // Prevent duplicates in composiciones
+  const ids = data.composiciones?.map(c => c.receta_id) || [];
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['composiciones'],
+      message: 'No puedes agregar la misma receta dos veces'
+    });
+  }
 });
 
 export const MezclaSchema = z.object({
