@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
+import { FudoSyncButton } from '@/components/FudoSyncButton';
+import { FudoItemsDesglose } from '@/components/FudoItemsDesglose';
 
 interface IngresoCategoria {
   id: number;
@@ -285,6 +287,7 @@ export default function IngresosPage() {
           <div className="p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="font-semibold text-gray-900">Ingresos de {formatMes(mes)}</h2>
             <div className="flex gap-2 flex-wrap">
+              <FudoSyncButton mes={mes} onSyncSuccess={loadData} />
               <button onClick={copyPrevMonth}
                 className="text-sm px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 transition">
                 Copiar mes anterior
@@ -399,6 +402,11 @@ export default function IngresosPage() {
               </tfoot>
             </table>
           </ResponsiveTable>
+
+          {/* FUDO Items Desglose */}
+          <div className="p-4 bg-gray-50 border-t">
+            <FudoItemsDesglose mes={mes} />
+          </div>
         </div>
       )}
 
