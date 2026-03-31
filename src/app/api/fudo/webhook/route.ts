@@ -1,21 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServer } from '@/lib/supabase-server';
-import { z } from 'zod';
 
-// Zod schema for FUDO webhook payload
-const FudoWebhookSchema = z.object({
-  ticket_id: z.string(),
-  timestamp: z.string().datetime(),
-  total: z.number().int().positive(),
-  items: z.array(z.object({
-    nombre: z.string(),
-    cantidad: z.number().int().positive(),
-    precio_unitario: z.number().int().positive(),
-  })),
-  negocio_id: z.number().int().optional(),
-});
-
-type FudoWebhookPayload = z.infer<typeof FudoWebhookSchema>;
+// Webhook payload structure
+interface FudoWebhookPayload {
+  ticket_id: string;
+  timestamp: string;
+  total: number;
+  items: Array<{
+    nombre: string;
+    cantidad: number;
+    precio_unitario: number;
+  }>;
+  negocio_id?: number;
+}
 
 /**
  * POST /api/fudo/webhook
@@ -24,22 +21,21 @@ type FudoWebhookPayload = z.infer<typeof FudoWebhookSchema>;
  */
 export async function POST(req: NextRequest) {
   try {
-    // Parse and validate webhook payload
+    // Parse webhook payload
     const body = await req.json();
-    const payload = FudoWebhookSchema.parse(body);
+    const payload = body as FudoWebhookPayload;
 
-    // Get auth context (webhook may not have auth, so we get it from headers if available)
-    // For now, we require the negocio_id to be in the payload
-    if (!payload.negocio_id) {
+    // Validate required fields
+    if (!payload.ticket_id || !payload.timestamp || !payload.total || !payload.items || !payload.negocio_id) {
       return NextResponse.json(
-        { error: 'negocio_id is required in webhook payload' },
+        { error: 'Missing required fields: ticket_id, timestamp, total, items, negocio_id' },
         { status: 400 }
       );
     }
 
-    const supabase = createSupabaseServer(req);
+    const supabase = await createSupabaseServer();
 
-    // Verify that negocio_id exists (optional security check)
+    // Verify that negocio_id exists
     const { data: negocio } = await supabase
       .from('negocios')
       .select('id')
@@ -62,7 +58,6 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (existing) {
-      // Already recorded, return success for idempotency
       return NextResponse.json({ success: true, duplicate: true });
     }
 
@@ -88,16 +83,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Webhook error:', error);
-
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: 'Invalid webhook payload', details: error.errors },
-        { status: 400 }
-      );
-    }
-
     return NextResponse.json(
-      { error: 'Webhook processing failed' },
+      { error: 'Webhook processing failed', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }
     );
   }
