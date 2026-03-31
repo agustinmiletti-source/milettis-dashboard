@@ -71,13 +71,22 @@ export default function RecetasPage() {
   }
 
   async function calcularCostoComposicion() {
-    if (formMain.tipo !== 'compuesta' || formComps.length === 0) return;
+    if (formMain.tipo !== 'compuesta') return;
+    const compsValidos = formComps.filter(c => c.receta_id > 0);
+    const ingsValidos = formIngs.filter(i => i.insumo_id > 0 && i.cantidad > 0);
+
+    if (compsValidos.length === 0 && ingsValidos.length === 0) {
+      setCostoPrevio(null);
+      return;
+    }
+
     try {
       const res = await fetch('/api/recetas/composiciones', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          componentes: formComps.filter(c => c.receta_id > 0),
+          componentes: compsValidos,
+          ingredientes: ingsValidos,
           costo_envase: formMain.costo_envase,
           otros_costos: formMain.otros_costos,
           unidades_rinde: formMain.unidades_rinde
@@ -229,8 +238,8 @@ export default function RecetasPage() {
                 </div>
               </div>
 
-              {/* Ingredientes section - for simple recipes */}
-              {formMain.tipo === 'simple' && (
+              {/* Ingredientes section - for simple recipes and optionally for composed */}
+              {(formMain.tipo === 'simple' || formMain.tipo === 'compuesta') && (
                 <div>
                   <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (hasta 20)</label>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -328,10 +337,24 @@ export default function RecetasPage() {
                       <div className="space-y-1 text-sm">
                         {costoPrevio.detalles.map((d: any, i: number) => (
                           <div key={i} className="flex justify-between text-gray-600">
-                            <span>{d.cantidad}x {d.receta_nombre}:</span>
+                            <span className="text-xs">
+                              {d.tipo === 'componente' ? `${d.cantidad}x ${d.receta_nombre}` : `${d.cantidad}${d.unidad} ${d.insumo_nombre}`}
+                            </span>
                             <span>{fmt(d.costo_total)}</span>
                           </div>
                         ))}
+                        {costoPrevio.costo_envase > 0 && (
+                          <div className="flex justify-between text-gray-600 text-xs">
+                            <span>Envase:</span>
+                            <span>{fmt(costoPrevio.costo_envase)}</span>
+                          </div>
+                        )}
+                        {costoPrevio.otros_costos > 0 && (
+                          <div className="flex justify-between text-gray-600 text-xs">
+                            <span>Otros:</span>
+                            <span>{fmt(costoPrevio.otros_costos)}</span>
+                          </div>
+                        )}
                         <div className="border-t border-blue-200 pt-1 flex justify-between font-bold text-blue-700">
                           <span>Total por unidad:</span>
                           <span>{fmt(costoPrevio.costo_por_unidad)}</span>
@@ -438,32 +461,44 @@ export default function RecetasPage() {
                     </>
                   )}
 
-                  {/* Show ingredients for simple recipes */}
-                  {r.tipo !== 'compuesta' && r.ingredientes.length > 0 && (
-                    <ResponsiveTable>
-                      <table className="w-full text-sm mb-4">
-                        <thead>
-                          <tr className="text-xs text-gray-500 border-b border-gray-100">
-                            <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
-                            <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
-                            <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
-                            <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
-                            <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {r.ingredientes.map(ing => (
-                            <tr key={ing.id} className="border-b border-gray-50">
-                              <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
-                              <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
-                              <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
-                              <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
-                              <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
+                  {/* Show ingredients for simple recipes and for composed recipes */}
+                  {r.ingredientes.length > 0 && (
+                    <>
+                      {r.tipo !== 'compuesta' && (
+                        <div className="mb-4">
+                          <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes</h4>
+                        </div>
+                      )}
+                      {r.tipo === 'compuesta' && (
+                        <div className="mb-4">
+                          <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes sueltos</h4>
+                        </div>
+                      )}
+                      <ResponsiveTable>
+                        <table className="w-full text-sm mb-4">
+                          <thead>
+                            <tr className="text-xs text-gray-500 border-b border-gray-100">
+                              <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
+                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                              <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
+                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
+                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </ResponsiveTable>
+                          </thead>
+                          <tbody>
+                            {r.ingredientes.map(ing => (
+                              <tr key={ing.id} className="border-b border-gray-50">
+                                <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
+                                <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
+                                <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
+                                <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
+                                <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </ResponsiveTable>
+                    </>
                   )}
 
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

@@ -37,12 +37,17 @@ export const RecetaSchema = z.object({
     });
   }
 
-  if (data.tipo === 'compuesta' && (!data.composiciones || data.composiciones.length === 0)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['composiciones'],
-      message: 'Las recetas compuestas deben tener al menos un componente'
-    });
+  if (data.tipo === 'compuesta') {
+    const tieneComponentes = data.composiciones && data.composiciones.length > 0;
+    const tieneIngredientes = data.ingredientes && data.ingredientes.length > 0;
+
+    if (!tieneComponentes && !tieneIngredientes) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['composiciones'],
+        message: 'Agrega al menos un componente o un ingrediente'
+      });
+    }
   }
 
   if (data.tipo === 'simple' && data.composiciones && data.composiciones.length > 0) {
@@ -51,10 +56,6 @@ export const RecetaSchema = z.object({
       path: ['composiciones'],
       message: 'Las recetas simples no pueden tener componentes'
     });
-  }
-
-  if (data.tipo === 'compuesta' && data.ingredientes && data.ingredientes.length > 0) {
-    // Composed recipes can have ingredients, but it's optional
   }
 
   // Prevent duplicates in composiciones
