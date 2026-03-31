@@ -114,14 +114,9 @@ export default function InsumosPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Lista de Insumos</h1>
-          <p className="text-gray-500 text-sm">{insumos.filter(i => !i.es_mezcla).length} insumos cargados</p>
-        </div>
-        <button onClick={() => startAdd()} className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 text-sm font-medium">
-          <Plus size={16} /> Nuevo Insumo
-        </button>
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Lista de Insumos</h1>
+        <p className="text-gray-500 text-sm">{insumos.filter(i => !i.es_mezcla).length} insumos cargados</p>
       </div>
 
       {/* Filters */}
