@@ -39,7 +39,7 @@ export default function RecetasPage() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Receta | null>(null);
   const [adding, setAdding] = useState(false);
-  const [formMain, setFormMain] = useState({ nombre: '', tipo: 'simple' as const, costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
   const [formComps, setFormComps] = useState<{ receta_id: number; cantidad: number }[]>([]);
   const [costoPrevio, setCostoPrevio] = useState<any>(null);
@@ -64,7 +64,7 @@ export default function RecetasPage() {
 
   function startEdit(r: Receta) {
     setEditing(r); setAdding(false);
-    setFormMain({ nombre: r.nombre, tipo: r.tipo as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia });
+    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia });
     setFormIngs(r.ingredientes.map(i => ({ insumo_id: i.insumo_id, cantidad: i.cantidad, unidad: i.unidad })));
     setFormComps((r.composiciones || []).map(c => ({ receta_id: c.receta_id, cantidad: c.cantidad })));
     setCostoPrevio(null);
