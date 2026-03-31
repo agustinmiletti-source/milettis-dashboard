@@ -104,10 +104,10 @@ export default function InsumosPage() {
     setForm({ nombre: i.nombre, categoria_id: i.categoria_id, presentacion: i.presentacion, cantidad: i.cantidad, unidad: i.unidad, precio_presentacion: i.precio_presentacion, proveedor: i.proveedor, notas: i.notas });
   }
 
-  function startAdd() {
+  function startAdd(categoryId?: number) {
     setAdding(true);
     setEditing(null);
-    setForm({ nombre: '', categoria_id: categorias[0]?.id || 0, presentacion: '', cantidad: 1, unidad: 'g', precio_presentacion: 0, proveedor: '', notas: '' });
+    setForm({ nombre: '', categoria_id: categoryId || categorias[0]?.id || 0, presentacion: '', cantidad: 1, unidad: 'g', precio_presentacion: 0, proveedor: '', notas: '' });
   }
 
   const showForm = editing || adding;
@@ -119,7 +119,7 @@ export default function InsumosPage() {
           <h1 className="text-2xl font-bold text-gray-900">Lista de Insumos</h1>
           <p className="text-gray-500 text-sm">{insumos.filter(i => !i.es_mezcla).length} insumos cargados</p>
         </div>
-        <button onClick={startAdd} className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 text-sm font-medium">
+        <button onClick={() => startAdd()} className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 text-sm font-medium">
           <Plus size={16} /> Nuevo Insumo
         </button>
       </div>
@@ -261,14 +261,17 @@ export default function InsumosPage() {
           title="Sin insumos cargados"
           description="Crea tu primer insumo para empezar a calcular costos de recetas"
           actionLabel="Nuevo Insumo"
-          actionOnClick={startAdd}
+          actionOnClick={() => startAdd()}
           tips={['Los insumos son los ingredientes base de tus recetas', 'Define el precio unitario para calcular costos automáticamente']}
         />
       ) : (
         Object.entries(grouped).map(([cat, items]) => (
           <div key={cat} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-            <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200">
+            <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
               <h3 className="font-semibold text-sm text-gray-700">{cat}</h3>
+              <button onClick={() => startAdd(items[0].categoria_id)} className="flex items-center gap-2 bg-amber-600 text-white px-4 py-1.5 rounded-lg hover:bg-amber-700 text-sm font-medium whitespace-nowrap">
+                <Plus size={16} /> Agregar
+              </button>
             </div>
             <ResponsiveTable>
               <table className="w-full text-sm">
