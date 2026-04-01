@@ -7,6 +7,7 @@ import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 import { NuevoGastoModal } from '@/components/NuevoGastoModal';
 import { MercaderiaGastos } from '@/components/MercaderiaGastos';
+import { MercaderiaDesgloceModal } from '@/components/MercaderiaDesgloceModal';
 
 interface GastoCategoria {
   id: number;
@@ -66,6 +67,7 @@ export default function GastosPage() {
   const [newCatEmoji, setNewCatEmoji] = useState('📋');
   const [editedRows, setEditedRows] = useState<Set<number>>(new Set());
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; nombre: string } | null>(null);
+  const [showMercaderiaModal, setShowMercaderiaModal] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -348,8 +350,13 @@ export default function GastosPage() {
                 {categorias.map(cat => {
                   const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
                   const isEdited = editedRows.has(cat.id);
+                  const isMercaderia = cat.nombre === 'Mercadería';
                   return (
-                    <tr key={`cat-${cat.id}`} className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-amber-50' : ''}`}>
+                    <tr
+                      key={`cat-${cat.id}`}
+                      className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-amber-50' : ''} ${isMercaderia ? 'cursor-pointer hover:bg-orange-50' : ''}`}
+                      onClick={() => isMercaderia && setShowMercaderiaModal(true)}
+                    >
                       <td className="px-4 py-3">
                         <span className="text-lg mr-2">{cat.emoji}</span>
                         <span className="font-medium text-gray-900">{cat.nombre}</span>
@@ -367,13 +374,17 @@ export default function GastosPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <input
-                          type="text"
-                          value={cat.notas}
-                          onChange={e => updateNotas(cat.id, e.target.value)}
-                          className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
-                          placeholder="Notas opcionales..."
-                        />
+                        {isMercaderia ? (
+                          <span className="text-sm text-orange-600 font-medium">Ver desglose →</span>
+                        ) : (
+                          <input
+                            type="text"
+                            value={cat.notas}
+                            onChange={e => updateNotas(cat.id, e.target.value)}
+                            className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
+                            placeholder="Notas opcionales..."
+                          />
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         {cat.monto > 0 && (
@@ -446,6 +457,16 @@ export default function GastosPage() {
         <p className="mt-1">Este costo se suma automáticamente al costo de cada receta en la sección de <strong>Recetas</strong> y <strong>Resumen</strong>.</p>
         <p className="mt-1">Tip: Cargá las <strong>unidades vendidas por día</strong> en cada receta para que el cálculo sea preciso.</p>
       </div>
+
+      {/* Mercadería Desglose Modal */}
+      {showMercaderiaModal && (
+        <MercaderiaDesgloceModal
+          mes={mes}
+          mercaderiaId={categorias.find(c => c.nombre === 'Mercadería')?.id || 0}
+          onClose={() => setShowMercaderiaModal(false)}
+          onGastoAdded={loadData}
+        />
+      )}
 
       {/* Nuevo Gasto Modal */}
       {showAddGasto && (
