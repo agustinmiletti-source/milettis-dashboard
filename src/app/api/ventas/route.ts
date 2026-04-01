@@ -140,6 +140,50 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Auto-save to ingresos as "Ventas en el Local"
+    try {
+      const mes = fecha_venta.substring(0, 7); // YYYY-MM format
+
+      // Get the "Ventas en el Local" category
+      const { data: categoria } = await supabase
+        .from('ingresos_categorias')
+        .select('id')
+        .eq('nombre', 'Ventas en el Local')
+        .single();
+
+      if (categoria) {
+        // Check if income entry for this month already exists
+        const { data: ingresoExistente } = await supabase
+          .from('ingresos_mensuales')
+          .select('id, monto')
+          .eq('mes', mes)
+          .eq('negocio_id', negocioId)
+          .eq('ingreso_categoria_id', categoria.id)
+          .single();
+
+        if (ingresoExistente) {
+          // Update existing entry by adding the new sale amount
+          await supabase
+            .from('ingresos_mensuales')
+            .update({ monto: ingresoExistente.monto + monto_total })
+            .eq('id', ingresoExistente.id);
+        } else {
+          // Create new entry
+          await supabase
+            .from('ingresos_mensuales')
+            .insert({
+              mes,
+              negocio_id: negocioId,
+              ingreso_categoria_id: categoria.id,
+              monto: monto_total,
+            });
+        }
+      }
+    } catch (err) {
+      // Log but don't fail the request if income update fails
+      console.error('Error updating ingresos:', err);
+    }
+
     return NextResponse.json({ id: venta.id, success: true });
   } catch (error) {
     console.error('POST /api/ventas error:', error);

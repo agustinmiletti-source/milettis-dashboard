@@ -52,14 +52,14 @@ CREATE POLICY "Users can only see their own sales" ON ventas
     )
   );
 
--- 5. Add "Ventas Directas" income category if not exists
+-- 5. Add "Ventas en el Local" income category if not exists
 INSERT INTO ingresos_categorias (nombre, emoji, orden, negocio_id)
-SELECT 'Ventas Directas', '🛒',
+SELECT 'Ventas en el Local', '🛒',
   (SELECT COALESCE(MAX(orden), 0) + 1 FROM ingresos_categorias),
   id
 FROM negocios
 WHERE NOT EXISTS (
   SELECT 1 FROM ingresos_categorias
-  WHERE nombre = 'Ventas Directas' AND ingresos_categorias.negocio_id = negocios.id
+  WHERE nombre = 'Ventas en el Local' AND ingresos_categorias.negocio_id = negocios.id
 )
 ON CONFLICT DO NOTHING;

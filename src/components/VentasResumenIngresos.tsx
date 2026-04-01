@@ -70,7 +70,7 @@ export function VentasResumenIngresos({ mes }: VentasResumenProps) {
         <div className="flex items-center gap-3 flex-1">
           <ShoppingCart className="w-5 h-5 text-orange-600" />
           <div className="text-left">
-            <p className="font-semibold text-orange-900">🛒 Ventas Directas</p>
+            <p className="font-semibold text-orange-900">🛒 Ventas en el Local</p>
             <p className="text-sm text-orange-700">
               {ventasData.cantidadVentas} venta{ventasData.cantidadVentas !== 1 ? 's' : ''} • Total: {fmt(ventasData.totalMes)}
             </p>
