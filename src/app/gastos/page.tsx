@@ -350,7 +350,7 @@ export default function GastosPage() {
                 {categorias.map(cat => {
                   const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
                   const isEdited = editedRows.has(cat.id);
-                  const isMercaderia = cat.nombre === 'Mercadería';
+                  const isMercaderia = cat.nombre.toLowerCase().includes('mercadería') || cat.nombre.toLowerCase().includes('mercaderia');
                   return (
                     <tr
                       key={`cat-${cat.id}`}
@@ -426,7 +426,7 @@ export default function GastosPage() {
           <h2 className="text-lg font-semibold text-gray-900 mb-4">📦 Gastos Variables de Mercadería</h2>
           <MercaderiaGastos
             mes={mes}
-            mercaderiaId={categorias.find(c => c.nombre === 'Mercadería')?.id || 0}
+            mercaderiaId={categorias.find(c => c.nombre.toLowerCase().includes('mercadería') || c.nombre.toLowerCase().includes('mercaderia'))?.id || 0}
             onGastoAdded={loadData}
           />
         </div>
@@ -462,7 +462,7 @@ export default function GastosPage() {
       {showMercaderiaModal && (
         <MercaderiaDesgloceModal
           mes={mes}
-          mercaderiaId={categorias.find(c => c.nombre === 'Mercadería')?.id || 0}
+          mercaderiaId={categorias.find(c => c.nombre.toLowerCase().includes('mercadería') || c.nombre.toLowerCase().includes('mercaderia'))?.id || 0}
           onClose={() => setShowMercaderiaModal(false)}
           onGastoAdded={loadData}
         />

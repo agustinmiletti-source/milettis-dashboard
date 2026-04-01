@@ -20,20 +20,28 @@ export function MercaderiaGastos({ mes, mercaderiaId, onGastoAdded }: Mercaderia
   const [expanded, setExpanded] = useState(true);
   const [monto, setMonto] = useState('');
   const [tipo, setTipo] = useState('');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    loadGastos();
+    if (mercaderiaId > 0) {
+      loadGastos();
+    }
   }, [mes, mercaderiaId]);
 
   const loadGastos = async () => {
+    setLoading(true);
     try {
       const res = await fetch(`/api/gastos/items?mes=${mes}&categoria_id=${mercaderiaId}`);
       if (res.ok) {
         const data = await res.json();
         setGastos(data.gastos || []);
+      } else {
+        console.error('Error en API:', res.status);
       }
     } catch (error) {
-      console.error('Error:', error);
+      console.error('Error cargando gastos:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -106,6 +114,13 @@ export function MercaderiaGastos({ mes, mercaderiaId, onGastoAdded }: Mercaderia
 
   return (
     <div className="space-y-4">
+      {/* Debug: Check if mercaderiaId is valid */}
+      {mercaderiaId === 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
+          ⚠️ Error: No se encontró la categoría Mercadería. Por favor, verifica que exista una categoría con ese nombre.
+        </div>
+      )}
+
       {/* Formulario */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-3">
         <h3 className="font-semibold text-blue-900">Agregar gasto de Mercadería</h3>
@@ -139,8 +154,15 @@ export function MercaderiaGastos({ mes, mercaderiaId, onGastoAdded }: Mercaderia
         </div>
       </div>
 
+      {/* Loading State */}
+      {loading && (
+        <div className="border rounded-lg overflow-hidden bg-gray-50 p-4 text-center">
+          <p className="text-sm text-gray-600">Cargando gastos...</p>
+        </div>
+      )}
+
       {/* Desglose */}
-      {gastos.length > 0 && (
+      {!loading && gastos.length > 0 && (
         <div className="border rounded-lg overflow-hidden">
           <button
             onClick={() => setExpanded(!expanded)}
