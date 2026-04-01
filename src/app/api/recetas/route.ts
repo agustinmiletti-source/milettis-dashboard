@@ -6,7 +6,11 @@ import { RecetaSchema } from '@/lib/validation';
 export async function GET() {
   try {
     const { supabase, negocioId } = await requireAuth();
-    const { data: recetas } = await supabase.from('recetas').select('*').eq('negocio_id', negocioId).order('nombre');
+    const { data: recetas } = await supabase
+      .from('recetas')
+      .select(`*, receta_categorias(id, nombre, emoji)`)
+      .eq('negocio_id', negocioId)
+      .order('nombre');
     const { data: allIngredientes } = await supabase.from('receta_ingredientes').select('*').eq('negocio_id', negocioId);
     const { data: allComposiciones } = await supabase.from('receta_composiciones').select('*').eq('negocio_id', negocioId);
     const { data: insumos } = await supabase.from('insumos').select('*').eq('negocio_id', negocioId);
@@ -78,8 +82,12 @@ export async function GET() {
         : undefined;
 
       const costoIngredientes = ingredientes.reduce((s: number, i: any) => s + i.costo, 0);
+      const categoria = Array.isArray(r.receta_categorias) ? r.receta_categorias[0] : r.receta_categorias;
       return {
         ...r,
+        categoria_id: r.categoria_id,
+        categoria_nombre: categoria?.nombre || null,
+        categoria_emoji: categoria?.emoji || null,
         ingredientes: r.tipo === 'simple' ? ingredientes : [],
         composiciones,
         costo_ingredientes: costoIngredientes,

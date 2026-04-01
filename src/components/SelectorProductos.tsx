@@ -1,11 +1,21 @@
 'use client';
-import { useState } from 'react';
-import { Plus, ChevronDown } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Plus, ChevronDown, ChevronLeft } from 'lucide-react';
 
 interface Receta {
   id: number;
   nombre: string;
   precio_venta: number;
+  categoria_id?: number;
+  categoria_nombre?: string;
+  categoria_emoji?: string;
+}
+
+interface Categoria {
+  id: number;
+  nombre: string;
+  emoji: string;
+  orden: number;
 }
 
 interface SelectorProductosProps {
@@ -13,17 +23,33 @@ interface SelectorProductosProps {
   onSelectProduct: (item: { nombre: string; receta_id?: number; precio_unitario: number }) => void;
 }
 
-type SelectMode = 'closed' | 'receta' | 'custom';
+type SelectMode = 'closed' | 'categoria' | 'custom' | 'receta';
 
 export function SelectorProductos({ recetas, onSelectProduct }: SelectorProductosProps) {
   const [mode, setMode] = useState<SelectMode>('closed');
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [selectedCategoria, setSelectedCategoria] = useState<Categoria | null>(null);
   const [searchReceta, setSearchReceta] = useState('');
   const [customNombre, setCustomNombre] = useState('');
   const [customPrecio, setCustomPrecio] = useState('');
 
-  const filteredRecetas = recetas.filter(r =>
-    r.nombre.toLowerCase().includes(searchReceta.toLowerCase())
-  );
+  useEffect(() => {
+    // Obtener categorías
+    fetch('/api/recetas/categorias')
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setCategorias(data.categorias || data || []))
+      .catch(() => {});
+  }, []);
+
+  const getRecetasByCategoria = (categoriaId: number) => {
+    return recetas.filter(r => r.categoria_id === categoriaId);
+  };
+
+  const filteredRecetas = selectedCategoria
+    ? getRecetasByCategoria(selectedCategoria.id).filter(r =>
+        r.nombre.toLowerCase().includes(searchReceta.toLowerCase())
+      )
+    : [];
 
   function handleAddReceta(receta: Receta) {
     onSelectProduct({
@@ -33,6 +59,7 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
     });
     setMode('closed');
     setSearchReceta('');
+    setSelectedCategoria(null);
   }
 
   function handleAddCustom() {
@@ -55,7 +82,7 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
       {mode === 'closed' && (
         <div className="flex gap-2">
           <button
-            onClick={() => setMode('receta')}
+            onClick={() => setMode('categoria')}
             className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-md font-medium transition-colors flex items-center justify-between"
           >
             <span>Agregar de Recetas</span>
@@ -71,18 +98,11 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
         </div>
       )}
 
-      {/* Selector de Recetas */}
-      {mode === 'receta' && (
+      {/* Selector de Categorías */}
+      {mode === 'categoria' && !selectedCategoria && (
         <div className="border border-slate-300 rounded-md p-3 space-y-2">
-          <div className="flex items-center gap-2 justify-between">
-            <input
-              type="text"
-              placeholder="Buscar receta..."
-              value={searchReceta}
-              onChange={(e) => setSearchReceta(e.target.value)}
-              autoFocus
-              className="flex-1 px-3 py-2 border border-slate-300 rounded-md text-sm"
-            />
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-medium text-slate-900">Selecciona una categoría</h3>
             <button
               onClick={() => setMode('closed')}
               className="text-slate-500 hover:text-slate-700 font-bold"
@@ -91,15 +111,80 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
             </button>
           </div>
 
+          <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+            {categorias.length === 0 ? (
+              <p className="text-slate-500 text-sm text-center py-4 col-span-2">No hay categorías</p>
+            ) : (
+              categorias.map(cat => {
+                const cantProductos = getRecetasByCategoria(cat.id).length;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategoria(cat)}
+                    className="p-3 rounded-md bg-gradient-to-br from-slate-50 to-slate-100 hover:from-orange-50 hover:to-orange-100 border border-slate-200 hover:border-orange-300 transition-colors text-center"
+                  >
+                    <div className="text-2xl mb-1">{cat.emoji}</div>
+                    <div className="font-medium text-slate-900 text-sm">{cat.nombre}</div>
+                    <div className="text-xs text-slate-500 mt-1">{cantProductos} producto{cantProductos !== 1 ? 's' : ''}</div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Selector de Recetas por Categoría */}
+      {mode === 'categoria' && selectedCategoria && (
+        <div className="border border-slate-300 rounded-md p-3 space-y-2">
+          <div className="flex items-center gap-2 justify-between mb-3">
+            <button
+              onClick={() => {
+                setSelectedCategoria(null);
+                setSearchReceta('');
+              }}
+              className="flex items-center gap-1 text-slate-600 hover:text-slate-900 transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span className="text-sm">Volver</span>
+            </button>
+            <h3 className="font-medium text-slate-900">
+              {selectedCategoria.emoji} {selectedCategoria.nombre}
+            </h3>
+            <button
+              onClick={() => {
+                setMode('closed');
+                setSelectedCategoria(null);
+                setSearchReceta('');
+              }}
+              className="text-slate-500 hover:text-slate-700 font-bold"
+            >
+              ✕
+            </button>
+          </div>
+
+          <input
+            type="text"
+            placeholder="Buscar producto..."
+            value={searchReceta}
+            onChange={(e) => setSearchReceta(e.target.value)}
+            autoFocus
+            className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+          />
+
           <div className="max-h-48 overflow-y-auto space-y-1">
             {filteredRecetas.length === 0 ? (
-              <p className="text-slate-500 text-sm text-center py-2">No hay recetas</p>
+              <p className="text-slate-500 text-sm text-center py-2">
+                {getRecetasByCategoria(selectedCategoria.id).length === 0
+                  ? 'No hay productos en esta categoría'
+                  : 'No hay coincidencias'}
+              </p>
             ) : (
               filteredRecetas.map(receta => (
                 <button
                   key={receta.id}
                   onClick={() => handleAddReceta(receta)}
-                  className="w-full text-left px-3 py-2 rounded-md bg-slate-50 hover:bg-slate-100 transition-colors"
+                  className="w-full text-left px-3 py-2 rounded-md bg-slate-50 hover:bg-orange-50 transition-colors border border-transparent hover:border-orange-200"
                 >
                   <div className="font-medium text-slate-900">{receta.nombre}</div>
                   <div className="text-xs text-slate-600">${receta.precio_venta}</div>
@@ -114,7 +199,7 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
       {mode === 'custom' && (
         <div className="border border-slate-300 rounded-md p-3 space-y-2">
           <div className="flex items-center gap-2 justify-between mb-2">
-            <h3 className="font-medium">Agregar Producto</h3>
+            <h3 className="font-medium">Agregar Producto Custom</h3>
             <button
               onClick={() => setMode('closed')}
               className="text-slate-500 hover:text-slate-700 font-bold"
