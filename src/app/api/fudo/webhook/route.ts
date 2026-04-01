@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServer } from '@/lib/supabase-server';
 
-// Webhook payload structure
 interface FudoWebhookPayload {
   ticket_id: string;
   timestamp: string;
@@ -17,57 +16,40 @@ interface FudoWebhookPayload {
 /**
  * POST /api/fudo/webhook
  * Receives webhook events from FUDO POS
- * Stores sales in ventas_fudo table for later synchronization
+ * Responds immediately, processes in background
  */
 export async function POST(req: NextRequest) {
   try {
-    // Parse webhook payload
     const body = await req.json();
     const payload = body as FudoWebhookPayload;
 
     // Validate required fields
     if (!payload.ticket_id || !payload.timestamp || !payload.total || !payload.items || !payload.negocio_id) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // Get Supabase client
-    const supabase = await createSupabaseServer();
+    // Respond immediately to avoid timeout
+    const response = NextResponse.json({ success: true });
 
-    // Insert directly (simpler and faster - let DB constraints handle validation)
-    const { data, error } = await supabase
-      .from('ventas_fudo')
-      .insert({
-        negocio_id: payload.negocio_id,
-        fudo_ticket_id: payload.ticket_id,
-        fecha_venta: new Date(payload.timestamp).toISOString(),
-        monto_total: payload.total,
-        items: payload.items,
-      })
-      .select('id')
-      .single();
-
-    // If it's a duplicate, that's ok - the UNIQUE constraint will prevent it
-    if (error) {
-      if (error.code === '23505') {
-        // Unique constraint violation - already inserted
-        return NextResponse.json({ success: true, duplicate: true });
+    // Process in background without blocking response
+    (async () => {
+      try {
+        const supabase = await createSupabaseServer();
+        await supabase.from('ventas_fudo').insert({
+          negocio_id: payload.negocio_id,
+          fudo_ticket_id: payload.ticket_id,
+          fecha_venta: new Date(payload.timestamp).toISOString(),
+          monto_total: payload.total,
+          items: payload.items,
+        });
+      } catch (err) {
+        console.error('Background insert error:', err);
       }
-      console.error('Error inserting FUDO sale:', error);
-      return NextResponse.json(
-        { error: 'Failed to store sale' },
-        { status: 500 }
-      );
-    }
+    })();
 
-    return NextResponse.json({ success: true, id: data?.id });
+    return response;
   } catch (error) {
     console.error('Webhook error:', error);
-    return NextResponse.json(
-      { error: 'Webhook processing failed' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
   }
 }
