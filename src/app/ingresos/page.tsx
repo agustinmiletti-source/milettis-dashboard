@@ -7,6 +7,7 @@ import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 import { FudoSyncButton } from '@/components/FudoSyncButton';
 import { FudoItemsDesglose } from '@/components/FudoItemsDesglose';
+import { VentasResumenIngresos } from '@/components/VentasResumenIngresos';
 
 interface IngresoCategoria {
   id: number;
@@ -406,6 +407,11 @@ export default function IngresosPage() {
           {/* FUDO Items Desglose */}
           <div className="p-4 bg-gray-50 border-t">
             <FudoItemsDesglose mes={mes} />
+          </div>
+
+          {/* Ventas Directas Summary */}
+          <div className="p-4 bg-gray-50 border-t">
+            <VentasResumenIngresos mes={mes} />
           </div>
         </div>
       )}
