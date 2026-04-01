@@ -27,6 +27,8 @@ interface Receta {
 
 interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; unidad: string; }
 
+interface Categoria { id: number; nombre: string; emoji: string; orden: number; }
+
 interface GastosResumen { totalGastos: number; totalUnidadesMes: number; costoPorUnidad: number; }
 
 function fmt(n: number) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n); }
@@ -35,11 +37,12 @@ function fmtDec(n: number) { return new Intl.NumberFormat('es-AR', { style: 'cur
 export default function RecetasPage() {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [insumos, setInsumos] = useState<Insumo[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [gastos, setGastos] = useState<GastosResumen | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Receta | null>(null);
   const [adding, setAdding] = useState(false);
-  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number; categoria_id?: number }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
   const [formComps, setFormComps] = useState<{ receta_id: number; cantidad: number }[]>([]);
   const [costoPrevio, setCostoPrevio] = useState<any>(null);
@@ -49,6 +52,7 @@ export default function RecetasPage() {
   const load = useCallback(() => {
     fetch('/api/recetas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setRecetas).catch(() => {});
     fetch('/api/insumos').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setInsumos).catch(() => {});
+    fetch('/api/recetas/categorias').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(data => setCategorias(data.categorias || [])).catch(() => {});
     fetch('/api/gastos/resumen').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setGastos).catch(() => {});
   }, []);
 
@@ -64,7 +68,7 @@ export default function RecetasPage() {
 
   function startEdit(r: Receta) {
     setEditing(r); setAdding(false);
-    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia });
+    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia, categoria_id: (r as any).categoria_id });
     setFormIngs(r.ingredientes.map(i => ({ insumo_id: i.insumo_id, cantidad: i.cantidad, unidad: i.unidad })));
     setFormComps((r.composiciones || []).map(c => ({ receta_id: c.receta_id, cantidad: c.cantidad })));
     setCostoPrevio(null);
@@ -215,6 +219,15 @@ export default function RecetasPage() {
                 <div className="col-span-2">
                   <label className="text-xs font-medium text-gray-500">Nombre del producto</label>
                   <input value={formMain.nombre} onChange={e => setFormMain({ ...formMain, nombre: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-xs font-medium text-gray-500">Categoría (opcional)</label>
+                  <select value={formMain.categoria_id || ''} onChange={e => setFormMain({ ...formMain, categoria_id: e.target.value === '' ? undefined : Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1">
+                    <option value="">-- Sin categoría --</option>
+                    {categorias.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.emoji} {cat.nombre}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-500">Precio de Venta ($)</label>
