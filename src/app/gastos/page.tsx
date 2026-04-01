@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
+import { NuevoGastoModal } from '@/components/NuevoGastoModal';
 
 interface GastoCategoria {
   id: number;
@@ -59,6 +60,7 @@ export default function GastosPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showAddCat, setShowAddCat] = useState(false);
+  const [showAddGasto, setShowAddGasto] = useState(false);
   const [newCatNombre, setNewCatNombre] = useState('');
   const [newCatEmoji, setNewCatEmoji] = useState('📋');
   const [editedRows, setEditedRows] = useState<Set<number>>(new Set());
@@ -205,6 +207,12 @@ export default function GastosPage() {
           <p className="text-gray-500 text-sm mt-1">Cargá los gastos de cada mes para calcular el costo real por producto</p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowAddGasto(true)}
+            className="flex items-center gap-2 bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 text-sm font-medium"
+          >
+            <Plus size={16} /> Nuevo Gasto
+          </button>
           <button onClick={() => setMes(prevMonth(mes))} className="p-2 hover:bg-gray-100 rounded-lg">
             <ChevronLeft size={20} />
           </button>
@@ -418,6 +426,16 @@ export default function GastosPage() {
         <p className="mt-1">Este costo se suma automáticamente al costo de cada receta en la sección de <strong>Recetas</strong> y <strong>Resumen</strong>.</p>
         <p className="mt-1">Tip: Cargá las <strong>unidades vendidas por día</strong> en cada receta para que el cálculo sea preciso.</p>
       </div>
+
+      {/* Nuevo Gasto Modal */}
+      {showAddGasto && (
+        <NuevoGastoModal
+          mes={mes}
+          categorias={categorias}
+          onGastoAdded={loadData}
+          onClose={() => setShowAddGasto(false)}
+        />
+      )}
     </div>
   );
 }

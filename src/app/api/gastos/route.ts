@@ -30,18 +30,49 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const { supabase, negocioId } = await requireAuth();
-    const { mes, gastos } = await req.json();
-    if (!mes || !gastos) return NextResponse.json({ error: 'mes and gastos required' }, { status: 400 });
+    const body = await req.json();
 
-    for (const g of gastos) {
-      if (g.gasto_id) {
-        await supabase.from('gastos_mensuales').update({ monto: g.monto || 0, notas: g.notas || '' }).eq('id', g.gasto_id).eq('negocio_id', negocioId);
-      } else if (g.monto > 0 || g.notas) {
-        await supabase.from('gastos_mensuales').insert({ gasto_categoria_id: g.gasto_categoria_id, mes, monto: g.monto || 0, notas: g.notas || '', negocio_id: negocioId });
+    // Check if it's a batch update (old format) or single gasto (new format)
+    if (body.mes && body.gastos && Array.isArray(body.gastos)) {
+      // Old format: batch update
+      const { mes, gastos } = body;
+
+      for (const g of gastos) {
+        if (g.gasto_id) {
+          await supabase.from('gastos_mensuales').update({ monto: g.monto || 0, notas: g.notas || '' }).eq('id', g.gasto_id).eq('negocio_id', negocioId);
+        } else if (g.monto > 0 || g.notas) {
+          await supabase.from('gastos_mensuales').insert({ gasto_categoria_id: g.gasto_categoria_id, mes, monto: g.monto || 0, notas: g.notas || '', negocio_id: negocioId });
+        }
       }
+    } else if (body.mes && body.gasto_categoria_id && body.monto) {
+      // New format: single gasto with subcategory
+      const { mes, gasto_categoria_id, gasto_subcategoria_id, monto, notas } = body;
+
+      const { data: insertedGasto, error } = await supabase
+        .from('gastos_mensuales')
+        .insert({
+          negocio_id: negocioId,
+          mes,
+          gasto_categoria_id,
+          gasto_subcategoria_id: gasto_subcategoria_id || null,
+          monto,
+          notas: notas || '',
+        })
+        .select()
+        .single();
+
+      if (error) {
+        throw new Error(`Failed to insert gasto: ${error.message}`);
+      }
+
+      return NextResponse.json({ success: true, gasto: insertedGasto });
+    } else {
+      return NextResponse.json({ error: 'Invalid request format' }, { status: 400 });
     }
+
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    console.error('POST /api/gastos error:', error);
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
 }
