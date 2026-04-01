@@ -106,6 +106,21 @@ export const FudoSyncSchema = z.object({
   fuerza_resync: z.boolean().optional().default(false),
 });
 
+export const VentaItemSchema = z.object({
+  receta_id: z.number().optional(),
+  nombre: z.string().min(1, "Nombre del producto requerido").max(100, "Máximo 100 caracteres"),
+  cantidad: z.number().int().positive("Cantidad debe ser mayor a 0"),
+  precio_unitario: z.number().int().positive("Precio debe ser mayor a 0"),
+  subtotal: z.number().int().optional(),
+});
+
+export const VentaSchema = z.object({
+  fecha_venta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato: YYYY-MM-DD"),
+  items: z.array(VentaItemSchema).min(1, "Agrega al menos 1 item"),
+  metodo_pago: z.enum(['efectivo', 'tarjeta', 'transferencia']).optional(),
+  notas: z.string().max(500, "Máximo 500 caracteres").optional(),
+});
+
 export type Insumo = z.infer<typeof InsumoSchema>;
 export type Receta = z.infer<typeof RecetaSchema>;
 export type Mezcla = z.infer<typeof MezclaSchema>;
@@ -113,3 +128,5 @@ export type Gasto = z.infer<typeof GastoSchema>;
 export type Ingreso = z.infer<typeof IngresoSchema>;
 export type FudoWebhook = z.infer<typeof FudoWebhookSchema>;
 export type FudoSync = z.infer<typeof FudoSyncSchema>;
+export type VentaItem = z.infer<typeof VentaItemSchema>;
+export type Venta = z.infer<typeof VentaSchema>;
