@@ -7,6 +7,7 @@ import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 import { NuevoGastoModal } from '@/components/NuevoGastoModal';
 import { GastoDesglose } from '@/components/GastoDesglose';
+import { ResumenGastosCategoria } from '@/components/ResumenGastosCategoria';
 
 interface GastoCategoria {
   id: number;
@@ -355,25 +356,18 @@ export default function GastosPage() {
                         <span className="font-medium text-gray-900">{cat.nombre}</span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
-                          <input
-                            type="number"
-                            value={cat.monto || ''}
-                            onChange={e => updateMonto(cat.id, e.target.value)}
-                            className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
-                            placeholder="0"
-                          />
+                        <div className="space-y-2">
+                          <div className="text-lg font-semibold text-gray-900">
+                            ${cat.monto.toLocaleString('es-AR')}
+                          </div>
+                          <ResumenGastosCategoria categoriaId={cat.id} mes={mes} />
+                          <p className="text-xs text-gray-400 italic">Editar en "Nuevo Gasto"</p>
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <input
-                          type="text"
-                          value={cat.notas}
-                          onChange={e => updateNotas(cat.id, e.target.value)}
-                          className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
-                          placeholder="Notas opcionales..."
-                        />
+                        <p className="text-xs text-gray-500 max-h-16 overflow-y-auto">
+                          {cat.notas || '—'}
+                        </p>
                       </td>
                       <td className="px-4 py-3 text-center">
                         {cat.monto > 0 && (
