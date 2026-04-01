@@ -28,41 +28,16 @@ export async function POST(req: NextRequest) {
     // Validate required fields
     if (!payload.ticket_id || !payload.timestamp || !payload.total || !payload.items || !payload.negocio_id) {
       return NextResponse.json(
-        { error: 'Missing required fields: ticket_id, timestamp, total, items, negocio_id' },
+        { error: 'Missing required fields' },
         { status: 400 }
       );
     }
 
+    // Get Supabase client
     const supabase = await createSupabaseServer();
 
-    // Verify that negocio_id exists
-    const { data: negocio } = await supabase
-      .from('negocios')
-      .select('id')
-      .eq('id', payload.negocio_id)
-      .single();
-
-    if (!negocio) {
-      return NextResponse.json(
-        { error: 'Invalid negocio_id' },
-        { status: 400 }
-      );
-    }
-
-    // Check for duplicate (idempotency)
-    const { data: existing } = await supabase
-      .from('ventas_fudo')
-      .select('id')
-      .eq('negocio_id', payload.negocio_id)
-      .eq('fudo_ticket_id', payload.ticket_id)
-      .maybeSingle();
-
-    if (existing) {
-      return NextResponse.json({ success: true, duplicate: true });
-    }
-
-    // Insert the sale
-    const { error } = await supabase
+    // Insert directly (simpler and faster - let DB constraints handle validation)
+    const { data, error } = await supabase
       .from('ventas_fudo')
       .insert({
         negocio_id: payload.negocio_id,
@@ -70,21 +45,28 @@ export async function POST(req: NextRequest) {
         fecha_venta: new Date(payload.timestamp).toISOString(),
         monto_total: payload.total,
         items: payload.items,
-      });
+      })
+      .select('id')
+      .single();
 
+    // If it's a duplicate, that's ok - the UNIQUE constraint will prevent it
     if (error) {
+      if (error.code === '23505') {
+        // Unique constraint violation - already inserted
+        return NextResponse.json({ success: true, duplicate: true });
+      }
       console.error('Error inserting FUDO sale:', error);
       return NextResponse.json(
-        { error: 'Failed to store sale', details: error.message },
+        { error: 'Failed to store sale' },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, id: data?.id });
   } catch (error) {
     console.error('Webhook error:', error);
     return NextResponse.json(
-      { error: 'Webhook processing failed', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Webhook processing failed' },
       { status: 500 }
     );
   }
