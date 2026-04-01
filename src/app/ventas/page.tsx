@@ -212,8 +212,14 @@ export default function VentasPage() {
           <div className="p-8 text-center text-slate-500">Cargando ventas...</div>
         ) : ventas.length === 0 ? (
           <EmptyState
+            icon={<ShoppingCart size={48} />}
             title="Sin ventas"
             description={`No hay ventas registradas en el período seleccionado. Crea tu primera venta haciendo clic en "Nueva Venta".`}
+            actionLabel="Nueva Venta"
+            actionOnClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
           />
         ) : (
           <ResponsiveTable
