@@ -12,19 +12,23 @@ export async function GET(req: Request) {
   const { supabase, negocioId } = await requireAuth();
 
   try {
+    const catId = parseInt(categoriaId);
+    if (isNaN(catId)) {
+      return Response.json({ error: 'Categoría inválida' }, { status: 400 });
+    }
+
     const { data, error } = await supabase
       .from('gastos_mensuales')
       .select('id, monto, notas')
       .eq('negocio_id', negocioId)
       .eq('mes', mes)
-      .eq('gasto_categoria_id', parseInt(categoriaId))
-      .order('created_at', { ascending: false });
+      .eq('gasto_categoria_id', catId);
 
     if (error) throw error;
 
     return Response.json({ gastos: data || [] });
   } catch (error) {
-    console.error('Error:', error);
-    return Response.json({ error: 'Error al cargar gastos' }, { status: 500 });
+    console.error('Error en /api/gastos/items:', error);
+    return Response.json({ error: 'Error al cargar gastos', details: String(error) }, { status: 500 });
   }
 }
