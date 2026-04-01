@@ -6,8 +6,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 import { NuevoGastoModal } from '@/components/NuevoGastoModal';
-import { EditarGastosModal } from '@/components/EditarGastosModal';
-import { DesglosePorCategoria } from '@/components/DesglosePorCategoria';
+import { MercaderiaGastos } from '@/components/MercaderiaGastos';
 
 interface GastoCategoria {
   id: number;
@@ -67,7 +66,6 @@ export default function GastosPage() {
   const [newCatEmoji, setNewCatEmoji] = useState('📋');
   const [editedRows, setEditedRows] = useState<Set<number>>(new Set());
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; nombre: string } | null>(null);
-  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -340,8 +338,8 @@ export default function GastosPage() {
               <thead>
                 <tr className="bg-gray-50 text-left text-sm text-gray-500">
                   <th className="px-4 py-3 font-medium whitespace-nowrap">Categoría</th>
-                  <th className="px-4 py-3 font-medium w-32 whitespace-nowrap text-right">Monto ($)</th>
-                  <th className="px-4 py-3 font-medium w-24 whitespace-nowrap">Acciones</th>
+                  <th className="px-4 py-3 font-medium w-44 whitespace-nowrap">Monto ($)</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Notas</th>
                   <th className="px-4 py-3 font-medium w-16 whitespace-nowrap">% del total</th>
                   <th className="px-4 py-3 font-medium w-10"></th>
                 </tr>
@@ -356,18 +354,26 @@ export default function GastosPage() {
                         <span className="text-lg mr-2">{cat.emoji}</span>
                         <span className="font-medium text-gray-900">{cat.nombre}</span>
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="font-semibold text-gray-900">
-                          ${cat.monto.toLocaleString('es-AR')}
+                      <td className="px-4 py-3">
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                          <input
+                            type="number"
+                            value={cat.monto || ''}
+                            onChange={e => updateMonto(cat.id, e.target.value)}
+                            className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
+                            placeholder="0"
+                          />
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          onClick={() => setEditingCategoryId(cat.id)}
-                          className="px-3 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-700 rounded-lg text-sm font-medium transition"
-                        >
-                          Editar
-                        </button>
+                        <input
+                          type="text"
+                          value={cat.notas}
+                          onChange={e => updateNotas(cat.id, e.target.value)}
+                          className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
+                          placeholder="Notas opcionales..."
+                        />
                       </td>
                       <td className="px-4 py-3 text-center">
                         {cat.monto > 0 && (
@@ -403,33 +409,16 @@ export default function GastosPage() {
         </div>
       )}
 
-      {/* Desglose de Gastos por Categoría */}
+      {/* Sección Mercadería con gastos variables */}
       {categorias.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border p-6 space-y-4">
-          <div className="space-y-4">
-            {categorias.map(cat => (
-              <DesglosePorCategoria
-                key={`desglose-${cat.id}`}
-                categoriaNombre={cat.nombre}
-                categoriaEmoji={cat.emoji}
-                categoriaId={cat.id}
-                mes={mes}
-              />
-            ))}
-          </div>
+        <div className="bg-white rounded-xl shadow-sm border p-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">📦 Gastos Variables de Mercadería</h2>
+          <MercaderiaGastos
+            mes={mes}
+            mercaderiaId={categorias.find(c => c.nombre === 'Mercadería')?.id || 0}
+            onGastoAdded={loadData}
+          />
         </div>
-      )}
-
-      {/* Modal Editar Gastos */}
-      {editingCategoryId !== null && (
-        <EditarGastosModal
-          categoriaNombre={categorias.find(c => c.id === editingCategoryId)?.nombre || ''}
-          categoriaEmoji={categorias.find(c => c.id === editingCategoryId)?.emoji || ''}
-          categoriaId={editingCategoryId}
-          mes={mes}
-          onClose={() => setEditingCategoryId(null)}
-          onGastoDeleted={loadData}
-        />
       )}
 
       {/* History Chart */}
