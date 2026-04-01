@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
-import { VentasResumenIngresos } from '@/components/VentasResumenIngresos';
 
 interface IngresoCategoria {
   id: number;
@@ -401,10 +400,6 @@ export default function IngresosPage() {
             </table>
           </ResponsiveTable>
 
-          {/* Ventas Directas Summary */}
-          <div className="p-4 bg-gray-50 border-t">
-            <VentasResumenIngresos mes={mes} />
-          </div>
         </div>
       )}
 
