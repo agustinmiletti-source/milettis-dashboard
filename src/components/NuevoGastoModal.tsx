@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { X, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -7,13 +7,6 @@ interface GastoCategoria {
   id: number;
   nombre: string;
   emoji: string;
-}
-
-interface GastoSubcategoria {
-  id: number;
-  nombre: string;
-  emoji: string;
-  gasto_categoria_id: number;
 }
 
 interface NuevoGastoModalProps {
@@ -29,29 +22,14 @@ export function NuevoGastoModal({
   onGastoAdded,
   onClose,
 }: NuevoGastoModalProps) {
-  const [subcategorias, setSubcategorias] = useState<GastoSubcategoria[]>([]);
   const [selectedCategoria, setSelectedCategoria] = useState<GastoCategoria | null>(null);
-  const [selectedSubcategoria, setSelectedSubcategoria] = useState<GastoSubcategoria | null>(null);
   const [monto, setMonto] = useState('');
   const [notas, setNotas] = useState('');
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    // Cargar subcategorías cuando cambia categoría
-    if (selectedCategoria) {
-      fetch(`/api/gastos/subcategorias?categoria_id=${selectedCategoria.id}`)
-        .then(r => r.ok ? r.json() : [])
-        .then(data => {
-          setSubcategorias(data.subcategorias || []);
-          setSelectedSubcategoria(null);
-        })
-        .catch(() => setSubcategorias([]));
-    }
-  }, [selectedCategoria]);
-
   async function handleAddGasto() {
-    if (!selectedCategoria || !selectedSubcategoria || !monto.trim()) {
-      toast.error('Completa todos los campos');
+    if (!selectedCategoria || !monto.trim()) {
+      toast.error('Selecciona categoría y monto');
       return;
     }
 
@@ -69,7 +47,6 @@ export function NuevoGastoModal({
         body: JSON.stringify({
           mes,
           gasto_categoria_id: selectedCategoria.id,
-          gasto_subcategoria_id: selectedSubcategoria.id,
           monto: montoNum,
           notas: notas || undefined,
         }),
@@ -102,7 +79,7 @@ export function NuevoGastoModal({
           </button>
         </div>
 
-        {/* Step 1: Select Main Category */}
+        {/* Step 1: Select Category or Step 2: Enter Details */}
         {!selectedCategoria ? (
           <div className="space-y-3">
             <p className="text-sm text-gray-600">Selecciona una categoría:</p>
@@ -119,50 +96,19 @@ export function NuevoGastoModal({
               ))}
             </div>
           </div>
-        ) : !selectedSubcategoria ? (
-          // Step 2: Select Subcategory
-          <div className="space-y-3">
-            <button
-              onClick={() => {
-                setSelectedCategoria(null);
-                setSubcategorias([]);
-              }}
-              className="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-1"
-            >
-              ← Volver a categorías
-            </button>
-            <p className="text-sm text-gray-600">
-              Subcategoría de <strong>{selectedCategoria.emoji} {selectedCategoria.nombre}</strong>:
-            </p>
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {subcategorias.map(sub => (
-                <button
-                  key={sub.id}
-                  onClick={() => setSelectedSubcategoria(sub)}
-                  className="w-full text-left p-3 rounded-lg bg-gray-50 hover:bg-orange-50 border border-gray-200 hover:border-orange-300 transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">{sub.emoji}</span>
-                    <span className="font-medium text-gray-900">{sub.nombre}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
         ) : (
-          // Step 3: Enter Amount
+          // Enter Amount and Details
           <div className="space-y-4">
             <button
-              onClick={() => setSelectedSubcategoria(null)}
+              onClick={() => setSelectedCategoria(null)}
               className="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-1"
             >
-              ← Cambiar subcategoría
+              ← Volver
             </button>
 
             <div className="p-3 bg-orange-50 rounded-lg border border-orange-200">
               <p className="text-sm text-orange-900">
-                {selectedCategoria.emoji} {selectedCategoria.nombre} →{' '}
-                <strong>{selectedSubcategoria.emoji} {selectedSubcategoria.nombre}</strong>
+                <strong>{selectedCategoria.emoji} {selectedCategoria.nombre}</strong>
               </p>
             </div>
 
@@ -182,14 +128,14 @@ export function NuevoGastoModal({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Notas (opcional)
+                Detalle del gasto
               </label>
               <textarea
                 value={notas}
                 onChange={e => setNotas(e.target.value)}
                 rows={2}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
-                placeholder="Ej: Compra de frutas frescas"
+                placeholder="Ej: Carnicería, Verdulería, etc."
               />
             </div>
 

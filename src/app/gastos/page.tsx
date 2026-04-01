@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 import { NuevoGastoModal } from '@/components/NuevoGastoModal';
+import { GastoDesglose } from '@/components/GastoDesglose';
 
 interface GastoCategoria {
   id: number;
@@ -303,6 +304,13 @@ export default function GastosPage() {
             </div>
           </div>
 
+          {/* Info: Nuevo Gasto */}
+          <div className="px-4 pt-3 pb-3 bg-blue-50 border-b">
+            <p className="text-sm text-blue-700">
+              💡 Para cargar gastos individuales por tipo (Carnicería, Verdulería, etc), haz clic en <strong>"Nuevo Gasto"</strong> arriba
+            </p>
+          </div>
+
           {/* Add Category Modal */}
           {showAddCat && (
             <div className="p-4 bg-amber-50 border-b flex flex-col sm:flex-row gap-3 items-end">
@@ -341,7 +349,7 @@ export default function GastosPage() {
                   const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
                   const isEdited = editedRows.has(cat.id);
                   return (
-                    <tr key={cat.id} className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-amber-50' : ''}`}>
+                    <tr key={`cat-${cat.id}`} className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-amber-50' : ''}`}>
                       <td className="px-4 py-3">
                         <span className="text-lg mr-2">{cat.emoji}</span>
                         <span className="font-medium text-gray-900">{cat.nombre}</span>
@@ -398,6 +406,29 @@ export default function GastosPage() {
               </tfoot>
             </table>
           </ResponsiveTable>
+        </div>
+      )}
+
+      {/* Gastos Desglosados */}
+      {categorias.length > 0 && (
+        <div className="bg-white rounded-xl shadow-sm border p-6 space-y-4">
+          <h2 className="font-semibold text-gray-900">Desglose de gastos individuales</h2>
+          <div className="space-y-6">
+            {categorias.map(cat => (
+              <div key={`desglose-${cat.id}`} className="space-y-2">
+                <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                  <span className="text-lg">{cat.emoji}</span>
+                  {cat.nombre}
+                </h3>
+                <GastoDesglose
+                  categoriaNombre={cat.nombre}
+                  categoriaId={cat.id}
+                  mes={mes}
+                  onGastoDeleted={loadData}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
