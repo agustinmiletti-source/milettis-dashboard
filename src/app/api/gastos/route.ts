@@ -12,8 +12,10 @@ export async function GET(req: NextRequest) {
     const { data: gastos } = await supabase.from('gastos_mensuales').select('*').eq('negocio_id', negocioId).eq('mes', mes);
 
     const result = (categorias || []).map(cat => {
-      const gasto = (gastos || []).find(g => g.gasto_categoria_id === cat.id);
-      return { ...cat, gasto_id: gasto?.id || null, monto: gasto?.monto || 0, notas: gasto?.notas || '' };
+      const categoryGastos = (gastos || []).filter(g => g.gasto_categoria_id === cat.id);
+      const monto = categoryGastos.reduce((sum, g) => sum + (g.monto || 0), 0);
+      const notas = categoryGastos.map(g => g.notas).filter(Boolean).join(', ');
+      return { ...cat, gasto_id: categoryGastos[0]?.id || null, monto, notas };
     });
 
     const totalMes = result.reduce((sum, g) => sum + g.monto, 0);
