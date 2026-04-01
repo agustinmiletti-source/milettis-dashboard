@@ -222,33 +222,63 @@ export default function VentasPage() {
             }}
           />
         ) : (
-          <ResponsiveTable
-            columns={['Hora', 'Items', 'Cantidad', 'Total', 'Método Pago', 'Acciones']}
-            rows={ventas.map((v) => ({
-              id: v.id,
-              cells: [
-                formatDateTime(v.fecha_hora),
-                v.items.map(i => i.nombre).join(', '),
-                v.items.reduce((sum, i) => sum + i.cantidad, 0).toString(),
-                fmt(v.monto_total),
-                v.metodo_pago ? (v.metodo_pago === 'efectivo' ? '💵' : v.metodo_pago === 'tarjeta' ? '💳' : '📱') : '-',
-                '',
-              ],
-              actions: [
-                {
-                  label: 'Editar',
-                  icon: Pencil,
-                  onClick: () => handleEditOpen(v),
-                },
-                {
-                  label: 'Eliminar',
-                  icon: Trash2,
-                  onClick: () => setDeleteConfirm({ id: v.id, fecha: v.fecha_venta }),
-                  variant: 'destructive',
-                },
-              ],
-            }))}
-          />
+          <ResponsiveTable>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-left text-slate-600 border-b">
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Hora</th>
+                  <th className="px-4 py-3 font-medium">Items</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Cantidad</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Total</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Pago</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ventas.map((v) => (
+                  <tr key={v.id} className="border-b hover:bg-slate-50">
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-900 font-medium">
+                      {formatDateTime(v.fecha_hora)}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {v.items.map(i => i.nombre).join(', ')}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600">
+                      {v.items.reduce((sum, i) => sum + i.cantidad, 0)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                      {fmt(v.monto_total)}
+                    </td>
+                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                      {v.metodo_pago ? (
+                        v.metodo_pago === 'efectivo' ? '💵' : v.metodo_pago === 'tarjeta' ? '💳' : '📱'
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleEditOpen(v)}
+                          className="text-blue-600 hover:text-blue-800 transition"
+                          title="Editar"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteConfirm({ id: v.id, fecha: v.fecha_venta })}
+                          className="text-red-600 hover:text-red-800 transition"
+                          title="Eliminar"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
         )}
       </div>
 
