@@ -44,24 +44,22 @@ export function FudoItemsDesglose({ mes }: FudoItemsDesgloseProps) {
     }
   }, [expanded]);
 
-  if (!detalles && !expanded) {
-    // Try to load detalles even when not expanded (for showing summary)
-    useEffect(() => {
-      if (!mes) return;
-      const fetchDetalles = async () => {
-        try {
-          const res = await fetch(`/api/fudo/items?mes=${mes}`);
-          const data = await res.json();
-          if (res.ok) {
-            setDetalles(data.detalles);
-          }
-        } catch (error) {
-          // Silently fail for background load
+  // Load detalles on mount
+  useEffect(() => {
+    if (!mes) return;
+    const fetchDetalles = async () => {
+      try {
+        const res = await fetch(`/api/fudo/items?mes=${mes}`);
+        const data = await res.json();
+        if (res.ok) {
+          setDetalles(data.detalles);
         }
-      };
-      fetchDetalles();
-    }, [mes]);
-  }
+      } catch (error) {
+        // Silently fail for background load
+      }
+    };
+    fetchDetalles();
+  }, [mes]);
 
   if (!detalles) return null;
 
