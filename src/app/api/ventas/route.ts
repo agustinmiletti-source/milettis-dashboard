@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { VentaSchema } from '@/lib/validation';
+import { deductStockFromSale } from '@/lib/inventory-service';
 
 // Get current date and time in Argentina timezone (UTC-3)
 function getArgentinaDate() {
@@ -158,6 +159,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Deduct stock from inventory based on recipes
+    const inventoryResult = await deductStockFromSale(
+      supabase,
+      negocioId,
+      items,
+      venta.id,
+      userId
+    );
+
+    if (!inventoryResult.success) {
+      console.warn('Inventory deduction had issues:', inventoryResult.error);
+      // Don't fail the request, just log the issue
+    }
+
     // Auto-save to ingresos as "Ventas en el Local"
     try {
       const mes = fecha_venta.substring(0, 7); // YYYY-MM format
@@ -202,7 +217,11 @@ export async function POST(req: NextRequest) {
       console.error('Error updating ingresos:', err);
     }
 
-    return NextResponse.json({ id: venta.id, success: true });
+    return NextResponse.json({
+      id: venta.id,
+      success: true,
+      inventarioResumen: inventoryResult.consumoResumen,
+    });
   } catch (error) {
     console.error('POST /api/ventas error:', error);
     return NextResponse.json(

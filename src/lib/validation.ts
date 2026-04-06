@@ -153,6 +153,32 @@ export const ImpresadSchema = z.object({
   }
 });
 
+// Inventario
+export const AjusteStockSchema = z.object({
+  stock_actual: z.number().min(0, "El stock no puede ser negativo"),
+  stock_minimo: z.number().min(0, "No puede ser negativo").optional().default(0),
+  punto_reorden: z.number().min(0, "No puede ser negativo").optional().default(0),
+});
+
+export const CompraSchema = z.object({
+  insumo_id: z.number().min(1, "Selecciona un insumo"),
+  cantidad: z.number().min(0.01, "Cantidad debe ser mayor a 0"),
+  precio_unitario: z.number().min(0, "El precio no puede ser negativo"),
+  proveedor: z.string().max(100, "Máximo 100 caracteres").optional(),
+  notas: z.string().max(500, "Máximo 500 caracteres").optional(),
+});
+
+export const InventarioMovimientoSchema = z.object({
+  insumo_id: z.number().min(1, "Selecciona un insumo"),
+  tipo: z.enum(['compra', 'consumo', 'ajuste', 'devolucion']),
+  cantidad: z.number().min(0.01, "Cantidad debe ser mayor a 0"),
+  stock_anterior: z.number().min(0, "No puede ser negativo"),
+  stock_nuevo: z.number().min(0, "No puede ser negativo"),
+  origen_id: z.number().optional(),
+  origen_tipo: z.enum(['venta', 'compra', 'ajuste']).optional(),
+  descripcion: z.string().max(500, "Máximo 500 caracteres").optional(),
+});
+
 // Type exports
 export type Insumo = z.infer<typeof InsumoSchema>;
 export type Receta = z.infer<typeof RecetaSchema>;
@@ -165,3 +191,6 @@ export type MesaItem = z.infer<typeof MesaItemSchema>;
 export type Mesa = z.infer<typeof MesaSchema>;
 export type Ticket = z.infer<typeof TicketSchema>;
 export type Impresad = z.infer<typeof ImpresadSchema>;
+export type AjusteStock = z.infer<typeof AjusteStockSchema>;
+export type Compra = z.infer<typeof CompraSchema>;
+export type InventarioMovimiento = z.infer<typeof InventarioMovimientoSchema>;
