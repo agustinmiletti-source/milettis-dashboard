@@ -211,19 +211,20 @@ export async function deductStockFromSale(
           .eq('id', existente.id);
       } else {
         // Create new
-        await supabase
-          .from('consumo_diario')
-          .insert({
-            negocio_id: negocioId,
-            insumo_id: insumoId,
-            fecha,
-            cantidad_consumida,
-            numero_ventas,
-          })
-          .catch(err => {
-            // Silently ignore if unique constraint violated (concurrent insert)
-            console.warn('Consumo daily insert conflict, ignoring:', err.message);
-          });
+        try {
+          await supabase
+            .from('consumo_diario')
+            .insert({
+              negocio_id: negocioId,
+              insumo_id: insumoId,
+              fecha,
+              cantidad_consumida,
+              numero_ventas,
+            });
+        } catch (err) {
+          // Silently ignore if unique constraint violated (concurrent insert)
+          console.warn('Consumo daily insert conflict, ignoring:', err instanceof Error ? err.message : 'unknown');
+        }
       }
     }
 
