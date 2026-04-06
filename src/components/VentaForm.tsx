@@ -47,7 +47,13 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
   );
   const [notas, setNotas] = useState(venta?.notas || '');
   const [saving, setSaving] = useState(false);
+  const [denominacion, setDenominacion] = useState<number | ''>('');
+  const [cantidadBilletes, setCantidadBilletes] = useState<number>(1);
   const { errors, validate } = useFormValidation(VentaSchema);
+
+  const totalVenta = items.reduce((sum, item) => sum + item.cantidad * item.precio_unitario, 0);
+  const montoEntregado = denominacion ? (denominacion * cantidadBilletes) : 0;
+  const vuelto = montoEntregado - totalVenta;
 
   useEffect(() => {
     // Load recetas
@@ -169,14 +175,23 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
                       <p className="text-sm font-medium text-slate-900">{item.nombre}</p>
                       <p className="text-xs text-slate-500">${item.precio_unitario}</p>
                     </div>
-                    <input
-                      type="number"
-                      value={item.cantidad}
-                      onChange={(e) => updateItem(idx, 'cantidad', parseInt(e.target.value) || 1)}
-                      min="1"
-                      className="w-16 px-2 py-2 border border-slate-300 rounded-md text-sm"
-                      placeholder="Cant."
-                    />
+                    <div className="flex gap-1 items-center">
+                      <input
+                        type="number"
+                        value={item.cantidad}
+                        onChange={(e) => updateItem(idx, 'cantidad', parseInt(e.target.value) || 1)}
+                        min="1"
+                        className="w-16 px-2 py-2 border border-slate-300 rounded-md text-sm"
+                        placeholder="Cant."
+                      />
+                      <button
+                        onClick={() => updateItem(idx, 'cantidad', item.cantidad + 1)}
+                        className="bg-green-500 hover:bg-green-600 text-white px-2 py-2 rounded-md transition-colors"
+                        title="Agregar 1 unidad"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
                     <div className="text-right min-w-[60px]">
                       <p className="text-sm font-semibold text-slate-900">
                         ${(item.cantidad * item.precio_unitario).toLocaleString('es-AR')}
@@ -215,7 +230,11 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
             </label>
             <select
               value={metodo_pago || ''}
-              onChange={(e) => setMetodoPago((e.target.value as any) || undefined)}
+              onChange={(e) => {
+                setMetodoPago((e.target.value as any) || undefined);
+                setDenominacion('');
+                setCantidadBilletes(1);
+              }}
               className="w-full px-3 py-2 border border-slate-300 rounded-md"
             >
               <option value="">-- No especificado --</option>
@@ -224,6 +243,73 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
               <option value="transferencia">📱 Transferencia</option>
             </select>
           </div>
+
+          {/* Cálculo de Vuelto - Solo si es Efectivo */}
+          {metodo_pago === 'efectivo' && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-4">
+              <h3 className="font-semibold text-blue-900">Cálculo de Vuelto</h3>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">
+                    Denominación del Billete
+                  </label>
+                  <select
+                    value={denominacion}
+                    onChange={(e) => setDenominacion(e.target.value ? parseInt(e.target.value) : '')}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+                  >
+                    <option value="">Seleccionar...</option>
+                    <option value="100">$100</option>
+                    <option value="200">$200</option>
+                    <option value="500">$500</option>
+                    <option value="1000">$1.000</option>
+                    <option value="2000">$2.000</option>
+                    <option value="5000">$5.000</option>
+                    <option value="10000">$10.000</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">
+                    Cantidad de Billetes
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      value={cantidadBilletes}
+                      onChange={(e) => setCantidadBilletes(Math.max(1, parseInt(e.target.value) || 1))}
+                      min="1"
+                      className="flex-1 px-3 py-2 border border-slate-300 rounded-md text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Resumen de Dinero */}
+              <div className="bg-white rounded-lg p-3 space-y-2 border border-blue-100">
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-600">Total de la venta:</span>
+                  <span className="font-semibold">${totalVenta.toLocaleString('es-AR')}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-600">Monto entregado:</span>
+                  <span className="font-semibold text-blue-600">${montoEntregado.toLocaleString('es-AR')}</span>
+                </div>
+                <div className="border-t border-blue-100 pt-2 flex justify-between">
+                  <span className="text-sm font-medium text-slate-900">Vuelto a entregar:</span>
+                  <span className={`text-lg font-bold ${vuelto >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    ${vuelto.toLocaleString('es-AR')}
+                  </span>
+                </div>
+                {vuelto < 0 && (
+                  <p className="text-xs text-red-600 text-center mt-2">
+                    ⚠️ Dinero insuficiente ({Math.abs(vuelto).toLocaleString('es-AR')} falta)
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Notas */}
           <div>
