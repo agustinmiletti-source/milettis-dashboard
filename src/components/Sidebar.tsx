@@ -10,6 +10,7 @@ const links = [
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/insumos', label: 'Insumos', icon: Package },
+  { href: '/inventario', label: 'Inventario', icon: TrendingUp },
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/recetas', label: 'Recetas', icon: BookOpen },
   { href: '/ingresos', label: 'Ingresos', icon: TrendingUp },
