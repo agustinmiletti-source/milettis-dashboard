@@ -48,8 +48,10 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [finanzas, setFinanzas] = useState<FinanzasData | null>(null);
-  const [periodo, setPeriodo] = useState('semestre');
+  const [periodo, setPeriodo] = useState('mes');
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [ventasPorHora, setVentasPorHora] = useState<any[]>([]);
+  const [periodoVentas, setPeriodoVentas] = useState('diario');
 
   useEffect(() => {
     fetch('/api/onboarding')
@@ -82,6 +84,13 @@ export default function DashboardPage() {
       .then(d => { if (d && !d.error) setFinanzas(d); })
       .catch(() => {});
   }, [periodo]);
+
+  useEffect(() => {
+    fetch(`/api/dashboard/ventas-por-hora?tipo=${periodoVentas}`)
+      .then(r => { if (r.ok) return r.json(); return []; })
+      .then(d => setVentasPorHora(Array.isArray(d) ? d : []))
+      .catch(() => setVentasPorHora([]));
+  }, [periodoVentas]);
 
   if (!data) return <div className="flex items-center justify-center h-96"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600" /></div>;
 
@@ -186,6 +195,43 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Ventas por Horarios */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold text-gray-900">Ventas por Horarios</h3>
+          <div className="flex gap-2">
+            {[
+              { key: 'diario', label: 'Hoy' },
+              { key: 'semanal', label: 'Semana' },
+              { key: 'mensual', label: 'Mes' },
+            ].map(p => (
+              <button key={p.key} onClick={() => setPeriodoVentas(p.key)}
+                className={`px-3 py-1.5 text-sm rounded-md transition font-medium ${
+                  periodoVentas === p.key ? 'bg-amber-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {ventasPorHora.length > 0 ? (
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={ventasPorHora}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <XAxis dataKey="hora" fontSize={11} />
+              <YAxis fontSize={11} tickFormatter={fmtK} />
+              <Tooltip formatter={(v: number) => fmt(v)} />
+              <Legend />
+              <Bar dataKey="venta" fill="#f59e0b" name="Ventas" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="h-80 flex items-center justify-center text-gray-500">
+            <p>No hay datos de ventas disponibles</p>
+          </div>
+        )}
+      </div>
 
       {/* Category distribution pies */}
       {hasFinanzas && (finanzas!.topIngresos.length > 0 || finanzas!.topGastos.length > 0) && (
