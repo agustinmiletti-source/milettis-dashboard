@@ -7,6 +7,15 @@ import { SelectorProductos } from './SelectorProductos';
 import { PreviewTicket } from './PreviewTicket';
 import { generarTicketHTML } from '@/lib/ticket-generator';
 
+interface Receta {
+  id: number;
+  nombre: string;
+  precio_venta: number;
+  categoria_id?: number;
+  categoria_nombre?: string;
+  categoria_emoji?: string;
+}
+
 interface Item {
   id?: string;
   receta_id?: number;
@@ -36,26 +45,45 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [metodo_pago, setMetodoPago] = useState('efectivo');
+  const [recetas, setRecetas] = useState<Receta[]>([]);
+
+  useEffect(() => {
+    // Load recetas for the selector
+    fetch('/api/recetas')
+      .then(r => (r.ok ? r.json() : []))
+      .then(data => setRecetas(Array.isArray(data) ? data : []))
+      .catch(() => setRecetas([]));
+  }, []);
 
   const total = items.reduce((sum, item) => sum + item.subtotal, 0);
 
-  const handleAddItem = (newItem: Item) => {
+  const handleAddItem = (product: { nombre: string; receta_id?: number; precio_unitario: number }) => {
     // Check if item already exists
-    const existingIndex = items.findIndex((i) => i.receta_id === newItem.receta_id || i.nombre === newItem.nombre);
+    const existingIndex = items.findIndex((i) => i.receta_id === product.receta_id || i.nombre === product.nombre);
 
+    const newItem: Item = {
+      id: Date.now().toString(),
+      receta_id: product.receta_id,
+      nombre: product.nombre,
+      cantidad: 1,
+      precio_unitario: product.precio_unitario,
+      subtotal: product.precio_unitario,
+    };
+
+    let updatedItems: Item[];
     if (existingIndex >= 0) {
       // Update quantity
-      const updated = [...items];
-      updated[existingIndex].cantidad += newItem.cantidad;
-      updated[existingIndex].subtotal = updated[existingIndex].cantidad * updated[existingIndex].precio_unitario;
-      setItems(updated);
+      updatedItems = [...items];
+      updatedItems[existingIndex].cantidad += 1;
+      updatedItems[existingIndex].subtotal = updatedItems[existingIndex].cantidad * updatedItems[existingIndex].precio_unitario;
     } else {
-      setItems([...items, { ...newItem, id: Date.now().toString() }]);
+      updatedItems = [...items, newItem];
     }
 
+    setItems(updatedItems);
     setShowSelector(false);
     toast.success('Producto agregado');
-    saveMesa([...items, newItem]);
+    saveMesa(updatedItems);
   };
 
   const handleRemoveItem = (id: string) => {
@@ -210,7 +238,7 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
           {/* Selector */}
           {showSelector && (
             <div className="border-2 border-amber-300 rounded-lg p-4 bg-amber-50">
-              <SelectorProductos onSelect={handleAddItem} />
+              <SelectorProductos recetas={recetas} onSelectProduct={handleAddItem} />
               <button
                 onClick={() => setShowSelector(false)}
                 className="w-full mt-3 bg-gray-200 text-gray-700 py-2 rounded-lg"
