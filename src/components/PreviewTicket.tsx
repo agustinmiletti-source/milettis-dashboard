@@ -17,7 +17,7 @@ export function PreviewTicket({ html, onClose, mesaId }: PreviewTicketProps) {
   const [printing, setPrinting] = useState(false);
 
   // Load printers on component mount
-  React.useEffect(() => {
+  useEffect(() => {
     const loadPrinters = async () => {
       try {
         const res = await fetch('/api/impresoras');
