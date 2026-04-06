@@ -1,6 +1,29 @@
 import { requireAuth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 
+// Get current date and time in Argentina timezone (UTC-3)
+function getArgentinaDate() {
+  const now = new Date();
+  const argentinaTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires' }));
+  return argentinaTime;
+}
+
+function getCurrentDate() {
+  const now = getArgentinaDate();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function getCurrentDateTime() {
+  const now = getArgentinaDate();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -79,7 +102,7 @@ export async function PUT(
         items: items || [],
         total_consumido: total,
         estado: estado || mesa.estado,
-        updated_at: new Date().toISOString(),
+        updated_at: getCurrentDateTime(),
       })
       .eq('negocio_id', negocioId)
       .eq('id', mesaId)
@@ -125,15 +148,14 @@ export async function DELETE(
 
     // Create venta from mesa items
     if (mesa.items && mesa.items.length > 0) {
-      const hoy = new Date();
-      const fecha_venta = hoy.toISOString().split('T')[0];
+      const fecha_venta = getCurrentDate();
 
       const { data: venta, error: ventaError } = await supabase
         .from('ventas')
         .insert({
           negocio_id: negocioId,
           fecha_venta,
-          fecha_hora: new Date().toISOString(),
+          fecha_hora: getCurrentDateTime(),
           monto_total: mesa.total_consumido,
           items: mesa.items,
           metodo_pago: metodo_pago || 'efectivo',
@@ -154,8 +176,8 @@ export async function DELETE(
         estado: 'libre',
         items: [],
         total_consumido: 0,
-        fecha_cierre: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        fecha_cierre: getCurrentDateTime(),
+        updated_at: getCurrentDateTime(),
       })
       .eq('negocio_id', negocioId)
       .eq('id', mesaId);

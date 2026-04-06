@@ -2,13 +2,31 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { VentaSchema } from '@/lib/validation';
 
-function getCurrentDate() {
+// Get current date and time in Argentina timezone (UTC-3)
+function getArgentinaDate() {
   const now = new Date();
+  const argentinaTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires' }));
+  return argentinaTime;
+}
+
+function getCurrentDate() {
+  const now = getArgentinaDate();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+function getCurrentDateTime() {
+  const now = getArgentinaDate();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+}
+
 function getStartOfWeek() {
-  const now = new Date();
+  const now = getArgentinaDate();
   const day = now.getDay();
   const diff = now.getDate() - day + (day === 0 ? -6 : 1);
   const start = new Date(now.setDate(diff));
@@ -16,7 +34,7 @@ function getStartOfWeek() {
 }
 
 function getStartOfMonth() {
-  const now = new Date();
+  const now = getArgentinaDate();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
 }
 
@@ -123,7 +141,7 @@ export async function POST(req: NextRequest) {
       .insert({
         negocio_id: negocioId,
         fecha_venta,
-        fecha_hora: new Date().toISOString(),
+        fecha_hora: getCurrentDateTime(),
         items: itemsWithSubtotal,
         monto_total,
         metodo_pago,
@@ -238,7 +256,7 @@ export async function PUT(req: NextRequest) {
         monto_total,
         metodo_pago,
         notas,
-        updated_at: new Date().toISOString(),
+        updated_at: getCurrentDateTime(),
       })
       .eq('id', parseInt(id))
       .eq('negocio_id', negocioId);
