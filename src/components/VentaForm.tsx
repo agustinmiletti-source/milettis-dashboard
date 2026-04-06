@@ -47,13 +47,11 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
   );
   const [notas, setNotas] = useState(venta?.notas || '');
   const [saving, setSaving] = useState(false);
-  const [denominacion, setDenominacion] = useState<number | ''>('');
-  const [cantidadBilletes, setCantidadBilletes] = useState<number>(1);
+  const [montoEntregado, setMontoEntregado] = useState<number | ''>('');
   const { errors, validate } = useFormValidation(VentaSchema);
 
   const totalVenta = items.reduce((sum, item) => sum + item.cantidad * item.precio_unitario, 0);
-  const montoEntregado = denominacion ? (denominacion * cantidadBilletes) : 0;
-  const vuelto = montoEntregado - totalVenta;
+  const vuelto = montoEntregado !== '' ? (montoEntregado as number) - totalVenta : 0;
 
   useEffect(() => {
     // Load recetas
@@ -232,8 +230,7 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
               value={metodo_pago || ''}
               onChange={(e) => {
                 setMetodoPago((e.target.value as any) || undefined);
-                setDenominacion('');
-                setCantidadBilletes(1);
+                setMontoEntregado('');
               }}
               className="w-full px-3 py-2 border border-slate-300 rounded-md"
             >
@@ -247,67 +244,46 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
           {/* Cálculo de Vuelto - Solo si es Efectivo */}
           {metodo_pago === 'efectivo' && (
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-4">
-              <h3 className="font-semibold text-blue-900">Cálculo de Vuelto</h3>
+              <h3 className="font-semibold text-blue-900">💵 Cálculo de Vuelto</h3>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    Denominación del Billete
-                  </label>
-                  <select
-                    value={denominacion}
-                    onChange={(e) => setDenominacion(e.target.value ? parseInt(e.target.value) : '')}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
-                  >
-                    <option value="">Seleccionar...</option>
-                    <option value="100">$100</option>
-                    <option value="200">$200</option>
-                    <option value="500">$500</option>
-                    <option value="1000">$1.000</option>
-                    <option value="2000">$2.000</option>
-                    <option value="5000">$5.000</option>
-                    <option value="10000">$10.000</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    Cantidad de Billetes
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      value={cantidadBilletes}
-                      onChange={(e) => setCantidadBilletes(Math.max(1, parseInt(e.target.value) || 1))}
-                      min="1"
-                      className="flex-1 px-3 py-2 border border-slate-300 rounded-md text-sm"
-                    />
-                  </div>
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Monto que entrega el cliente
+                </label>
+                <input
+                  type="number"
+                  value={montoEntregado}
+                  onChange={(e) => setMontoEntregado(e.target.value ? parseInt(e.target.value) : '')}
+                  placeholder="Ingresa el monto entregado"
+                  min="0"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md text-lg"
+                />
               </div>
 
               {/* Resumen de Dinero */}
-              <div className="bg-white rounded-lg p-3 space-y-2 border border-blue-100">
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-600">Total de la venta:</span>
-                  <span className="font-semibold">${totalVenta.toLocaleString('es-AR')}</span>
+              {montoEntregado !== '' && (
+                <div className="bg-white rounded-lg p-4 space-y-2 border border-blue-100">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-600">Total de la venta:</span>
+                    <span className="font-semibold">${totalVenta.toLocaleString('es-AR')}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-600">Monto entregado:</span>
+                    <span className="font-semibold text-blue-600">${(montoEntregado as number).toLocaleString('es-AR')}</span>
+                  </div>
+                  <div className="border-t border-blue-100 pt-2 flex justify-between">
+                    <span className="text-sm font-medium text-slate-900">Vuelto a entregar:</span>
+                    <span className={`text-2xl font-bold ${vuelto >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      ${vuelto.toLocaleString('es-AR')}
+                    </span>
+                  </div>
+                  {vuelto < 0 && (
+                    <p className="text-xs text-red-600 text-center mt-2">
+                      ⚠️ Dinero insuficiente ({Math.abs(vuelto).toLocaleString('es-AR')} falta)
+                    </p>
+                  )}
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-600">Monto entregado:</span>
-                  <span className="font-semibold text-blue-600">${montoEntregado.toLocaleString('es-AR')}</span>
-                </div>
-                <div className="border-t border-blue-100 pt-2 flex justify-between">
-                  <span className="text-sm font-medium text-slate-900">Vuelto a entregar:</span>
-                  <span className={`text-lg font-bold ${vuelto >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    ${vuelto.toLocaleString('es-AR')}
-                  </span>
-                </div>
-                {vuelto < 0 && (
-                  <p className="text-xs text-red-600 text-center mt-2">
-                    ⚠️ Dinero insuficiente ({Math.abs(vuelto).toLocaleString('es-AR')} falta)
-                  </p>
-                )}
-              </div>
+              )}
             </div>
           )}
 
