@@ -109,7 +109,7 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const { supabase, negocioId } = await requireAuth();
+    const { supabase, negocioId, userId } = await requireAuth();
     const body = await req.json();
 
     // Validate
