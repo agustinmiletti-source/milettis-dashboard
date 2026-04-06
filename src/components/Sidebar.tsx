@@ -7,11 +7,11 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 
 const links = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
+  { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/insumos', label: 'Insumos', icon: Package },
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/recetas', label: 'Recetas', icon: BookOpen },
-  { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
-  { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/ingresos', label: 'Ingresos', icon: TrendingUp },
   { href: '/resumen', label: 'Resumen', icon: BarChart3 },
 ];
@@ -96,7 +96,7 @@ export function Sidebar() {
             </div>
           )}
         </div>
-        <nav className="p-4 space-y-1 flex-1">
+        <nav className="p-4 space-y-2 flex-1">
           {links.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (
@@ -104,14 +104,14 @@ export function Sidebar() {
                 key={href}
                 href={href}
                 onClick={() => setOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors touch-target ${
                   active
                     ? 'bg-amber-50 text-amber-700 border border-amber-200'
                     : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                 }`}
               >
-                <Icon size={18} />
-                {label}
+                <Icon size={20} />
+                <span className="flex-1">{label}</span>
               </Link>
             );
           })}

@@ -22,8 +22,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Sidebar />
-      <main className="flex-1 p-4 sm:p-6 lg:ml-64 max-w-full overflow-x-hidden">
-        <ErrorBoundary>{children}</ErrorBoundary>
+      <main className="flex-1 lg:ml-64 overflow-x-hidden">
+        <div className="w-full h-full flex flex-col items-center">
+          <div className="w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </div>
+        </div>
       </main>
       <Toaster position="bottom-right" richColors />
     </>
