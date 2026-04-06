@@ -105,6 +105,55 @@ export const VentaSchema = z.object({
   notas: z.string().max(500, "Máximo 500 caracteres").optional(),
 });
 
+// Mesas y Tickets
+export const MesaItemSchema = z.object({
+  id: z.string().optional(),
+  receta_id: z.number().optional(),
+  nombre: z.string().min(1, "Nombre obligatorio").max(100, "Máximo 100 caracteres"),
+  cantidad: z.number().min(1, "Cantidad mínima 1").int("Debe ser número entero"),
+  precio_unitario: z.number().min(1, "Precio mínimo $1"),
+  subtotal: z.number().min(1, "Subtotal mínimo $1"),
+});
+
+export const MesaSchema = z.object({
+  numero: z.number().min(1, "Mesa número mínimo 1").max(999, "Número máximo 999").int(),
+  capacidad: z.number().min(1, "Capacidad mínima 1").int().optional().default(4),
+  estado: z.enum(['libre', 'ocupada', 'pagando']).optional().default('libre'),
+  items: z.array(MesaItemSchema).optional().default([]),
+  total_consumido: z.number().min(0, "No puede ser negativo").optional().default(0),
+});
+
+export const TicketSchema = z.object({
+  mesa_id: z.number().optional(),
+  venta_id: z.number().optional(),
+  tipo: z.enum(['mesa', 'mostrador']),
+  contenido_html: z.string().min(1, "HTML obligatorio"),
+});
+
+export const ImpresadSchema = z.object({
+  nombre: z.string().min(1, "Nombre obligatorio").max(100, "Máximo 100 caracteres"),
+  tipo: z.enum(['ESCPOS_USB', 'ESCPOS_NETWORK']),
+  puerto_usb: z.string().optional(),
+  ip_red: z.string().optional(),
+  puerto_red: z.number().optional().default(9100),
+}).superRefine((data, ctx) => {
+  if (data.tipo === 'ESCPOS_USB' && !data.puerto_usb) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['puerto_usb'],
+      message: 'Puerto USB requerido para impresoras USB'
+    });
+  }
+  if (data.tipo === 'ESCPOS_NETWORK' && !data.ip_red) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ip_red'],
+      message: 'IP requerida para impresoras de red'
+    });
+  }
+});
+
+// Type exports
 export type Insumo = z.infer<typeof InsumoSchema>;
 export type Receta = z.infer<typeof RecetaSchema>;
 export type Mezcla = z.infer<typeof MezclaSchema>;
@@ -112,3 +161,7 @@ export type Gasto = z.infer<typeof GastoSchema>;
 export type Ingreso = z.infer<typeof IngresoSchema>;
 export type VentaItem = z.infer<typeof VentaItemSchema>;
 export type Venta = z.infer<typeof VentaSchema>;
+export type MesaItem = z.infer<typeof MesaItemSchema>;
+export type Mesa = z.infer<typeof MesaSchema>;
+export type Ticket = z.infer<typeof TicketSchema>;
+export type Impresad = z.infer<typeof ImpresadSchema>;
