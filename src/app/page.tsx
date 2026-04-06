@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from 'recharts';
-import { AlertTriangle, Package, FlaskConical, BookOpen, TrendingUp, TrendingDown, DollarSign, Wallet, ArrowUpDown } from 'lucide-react';
+import { AlertTriangle, Package, FlaskConical, BookOpen, TrendingUp, TrendingDown, DollarSign, Wallet, ArrowUpDown, Users } from 'lucide-react';
 import { Onboarding } from '@/components/Onboarding';
 
 interface DashboardData {
@@ -25,6 +25,12 @@ interface FinanzasData {
   topIngresos: { nombre: string; emoji: string; total: number }[];
   topGastos: { nombre: string; emoji: string; total: number }[];
   crecimiento: number;
+}
+
+interface Mesa {
+  id: number;
+  numero: number;
+  estado: 'libre' | 'ocupada' | 'pagando';
 }
 
 const COLORS = ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
@@ -52,6 +58,7 @@ export default function DashboardPage() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [ventasPorHora, setVentasPorHora] = useState<any[]>([]);
   const [periodoVentas, setPeriodoVentas] = useState('diario');
+  const [mesas, setMesas] = useState<Mesa[]>([]);
 
   useEffect(() => {
     fetch('/api/onboarding')
@@ -77,6 +84,13 @@ export default function DashboardPage() {
   };
 
   useEffect(() => { loadAll(); }, []);
+
+  useEffect(() => {
+    fetch('/api/mesas')
+      .then(r => { if (r.ok) return r.json(); return []; })
+      .then(d => setMesas(Array.isArray(d) ? d : []))
+      .catch(() => setMesas([]));
+  }, []);
 
   useEffect(() => {
     fetch(`/api/finanzas?periodo=${periodo}`)
@@ -139,7 +153,7 @@ export default function DashboardPage() {
 
       {/* Financial KPIs */}
       {hasFinanzas ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <KPICard icon={<DollarSign size={20} />} label="Ingresos" value={fmt(t!.ingresos)} color="green"
             sub={finanzas!.crecimiento !== 0 ? `${finanzas!.crecimiento > 0 ? '+' : ''}${finanzas!.crecimiento.toFixed(1)}% vs mes ant.` : undefined}
             subColor={finanzas!.crecimiento >= 0 ? 'text-green-600' : 'text-red-600'} />
@@ -150,14 +164,26 @@ export default function DashboardPage() {
             color={t!.margen >= 20 ? 'green' : t!.margen >= 0 ? 'amber' : 'red'} />
           <KPICard icon={<AlertTriangle size={20} />} label="Sin precio" value={data.sinPrecio.length.toString()}
             color={data.sinPrecio.length > 0 ? 'red' : 'green'} />
+          {mesas.length > 0 && (
+            <KPICard icon={<Users size={20} />} label="Mesas"
+              value={`${mesas.filter(m => m.estado === 'ocupada').length}/${mesas.length}`}
+              color="blue"
+              sub={`${Math.round((mesas.filter(m => m.estado === 'ocupada').length / mesas.length) * 100)}% ocupadas`} />
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <KPICard icon={<Package size={20} />} label="Insumos" value={data.stats.totalInsumos.toString()} color="blue" />
           <KPICard icon={<FlaskConical size={20} />} label="Mezclas" value={data.stats.totalMezclas.toString()} color="purple" />
           <KPICard icon={<BookOpen size={20} />} label="Recetas" value={data.stats.totalRecetas.toString()} color="amber" />
           <KPICard icon={<AlertTriangle size={20} />} label="Sin precio" value={data.sinPrecio.length.toString()}
             color={data.sinPrecio.length > 0 ? 'red' : 'green'} />
+          {mesas.length > 0 && (
+            <KPICard icon={<Users size={20} />} label="Mesas"
+              value={`${mesas.filter(m => m.estado === 'ocupada').length}/${mesas.length}`}
+              color="blue"
+              sub={`${Math.round((mesas.filter(m => m.estado === 'ocupada').length / mesas.length) * 100)}% ocupadas`} />
+          )}
         </div>
       )}
 

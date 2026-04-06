@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Pencil, Trash2, ShoppingCart, TrendingUp, DollarSign } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { VentaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
@@ -46,6 +47,8 @@ function formatDateTime(isoString: string): string {
 }
 
 export default function VentasPage() {
+  const router = useRouter();
+  const [tab, setTab] = useState<'mostrador' | 'mesas'>('mostrador');
   const [filtro, setFiltro] = useState<'hoy' | 'semana' | 'mes' | 'rango'>('hoy');
   const [fechaInicio, setFechaInicio] = useState(getCurrentDate());
   const [fechaFin, setFechaFin] = useState(getCurrentDate());
@@ -123,6 +126,12 @@ export default function VentasPage() {
     toast.success(editing ? 'Venta actualizada' : 'Venta creada');
   }
 
+  useEffect(() => {
+    if (tab === 'mesas') {
+      router.push('/mesas');
+    }
+  }, [tab, router]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -143,7 +152,35 @@ export default function VentasPage() {
         </button>
       </div>
 
-      {/* Resumen Cards */}
+      {/* Tabs */}
+      <div className="border-b border-slate-200">
+        <div className="flex gap-4">
+          <button
+            onClick={() => setTab('mostrador')}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+              tab === 'mostrador'
+                ? 'border-orange-500 text-orange-500'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Mostrador
+          </button>
+          <button
+            onClick={() => setTab('mesas')}
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+              tab === 'mesas'
+                ? 'border-orange-500 text-orange-500'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Mesas
+          </button>
+        </div>
+      </div>
+
+      {tab === 'mostrador' && (
+        <>
+          {/* Resumen Cards */}
       {resumen && (
         <ResumenVentas
           totalVentas={resumen.totalVentas}
@@ -300,6 +337,8 @@ export default function VentasPage() {
           onCancel={() => setDeleteConfirm(null)}
           isDangerous={true}
         />
+      )}
+        </>
       )}
     </div>
   );

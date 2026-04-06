@@ -1,0 +1,215 @@
+/**
+ * Genera HTML de ticket/cuenta para impresoras térmicas ESCPOS
+ * Formato: 32-40 caracteres de ancho (estándar para impresoras 80mm)
+ */
+
+interface MesaData {
+  numero: number;
+  fecha_abierta?: string;
+}
+
+interface ItemTicket {
+  nombre: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+}
+
+export function generarTicketHTML(
+  mesa: MesaData,
+  items: ItemTicket[],
+  total: number,
+  negocio_nombre: string = 'OpsBite'
+): string {
+  const ahora = new Date();
+  const fecha = ahora.toLocaleDateString('es-AR');
+  const hora = ahora.toLocaleTimeString('es-AR');
+
+  // Calcular hora de apertura si existe
+  let tiempoOcupacion = '';
+  if (mesa.fecha_abierta) {
+    const apertura = new Date(mesa.fecha_abierta);
+    const minutos = Math.floor((ahora.getTime() - apertura.getTime()) / 60000);
+    const horas = Math.floor(minutos / 60);
+    const mins = minutos % 60;
+    if (horas > 0) {
+      tiempoOcupacion = `${horas}h ${mins}m`;
+    } else {
+      tiempoOcupacion = `${mins}m`;
+    }
+  }
+
+  const formatearPrecio = (valor: number) => {
+    return `$${Math.floor(valor).toLocaleString('es-AR')}`;
+  };
+
+  const formatearLinea = (izq: string, der: string, ancho: number = 40): string => {
+    const espacios = ancho - izq.length - der.length;
+    return izq + ' '.repeat(Math.max(1, espacios)) + der;
+  };
+
+  const linea = '='.repeat(40);
+  const lineaCorta = '-'.repeat(40);
+
+  let html = `
+    <html>
+      <head>
+        <meta charset="UTF-8">
+        <style>
+          body {
+            font-family: 'Courier New', monospace;
+            width: 80mm;
+            margin: 0;
+            padding: 5mm;
+            background: white;
+            color: black;
+            font-size: 11px;
+          }
+          .container {
+            width: 100%;
+            text-align: center;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 8px;
+          }
+          .header h1 {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 0;
+            padding: 0;
+          }
+          .mesa-info {
+            text-align: left;
+            margin: 8px 0;
+            font-size: 10px;
+          }
+          .linea {
+            margin: 6px 0;
+            white-space: pre;
+          }
+          .items {
+            margin: 8px 0;
+            text-align: left;
+            font-size: 10px;
+          }
+          .item {
+            margin: 4px 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+          }
+          .total {
+            text-align: right;
+            font-size: 16px;
+            font-weight: bold;
+            margin: 8px 0;
+          }
+          .footer {
+            font-size: 9px;
+            margin-top: 12px;
+            text-align: center;
+          }
+          .firma {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 9px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>${negocio_nombre}</h1>
+          </div>
+
+          <div class="mesa-info">
+            MESA #${mesa.numero.toString().padStart(2, '0')}
+            ${tiempoOcupacion ? `<br/>TIEMPO: ${tiempoOcupacion}` : ''}
+          </div>
+
+          <div class="linea">${linea}</div>
+
+          <div class="items">
+            ${items
+              .map((item) => {
+                const cantidad = item.cantidad.toString().padStart(2, ' ');
+                const precioUnitario = formatearPrecio(item.precio_unitario).padStart(10);
+                const subtotal = formatearPrecio(item.subtotal).padStart(10);
+
+                const nombreLinea = `${cantidad} x ${item.nombre.substring(0, 18)}`;
+                const precioLinea = `${precioUnitario} = ${subtotal}`;
+
+                return `
+                  <div class="item">
+${nombreLinea}
+${precioLinea}
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="linea">${lineaCorta}</div>
+
+          <div class="total">
+            ${formatearPrecio(total)}
+          </div>
+
+          <div class="linea">${linea}</div>
+
+          <div class="footer">
+            ${fecha} - ${hora}
+          </div>
+
+          <div class="firma">
+            ___________________
+            FIRMA / ACLARACION
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+
+  return html;
+}
+
+/**
+ * Genera texto plano para impresoras que solo aceptan texto
+ */
+export function generarTicketTexto(
+  mesa: MesaData,
+  items: ItemTicket[],
+  total: number,
+  negocio_nombre: string = 'OpsBite'
+): string {
+  const ahora = new Date();
+  const fecha = ahora.toLocaleDateString('es-AR');
+  const hora = ahora.toLocaleTimeString('es-AR');
+
+  const formatearPrecio = (valor: number) => `$${Math.floor(valor).toLocaleString('es-AR')}`;
+
+  let texto = '';
+  texto += '                 ' + negocio_nombre + '\n';
+  texto += '\n';
+  texto += `MESA #${mesa.numero.toString().padStart(2, '0')}\n`;
+  texto += '================================\n';
+  texto += '\n';
+
+  items.forEach((item) => {
+    const cantidad = item.cantidad.toString().padStart(2, ' ');
+    const precioUnitario = formatearPrecio(item.precio_unitario).padStart(10);
+    const subtotal = formatearPrecio(item.subtotal).padStart(10);
+
+    texto += `${cantidad} x ${item.nombre}\n`;
+    texto += `${precioUnitario} = ${subtotal}\n`;
+  });
+
+  texto += '================================\n';
+  texto += `TOTAL: ${formatearPrecio(total)}\n`;
+  texto += '================================\n';
+  texto += `${fecha} - ${hora}\n`;
+  texto += '\n___________________\n';
+  texto += 'FIRMA / ACLARACION\n';
+
+  return texto;
+}

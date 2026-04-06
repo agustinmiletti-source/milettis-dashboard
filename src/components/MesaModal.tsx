@@ -1,0 +1,290 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { X, Plus, Trash2, Eye, CreditCard } from 'lucide-react';
+import { toast } from 'sonner';
+import { SelectorProductos } from './SelectorProductos';
+import { PreviewTicket } from './PreviewTicket';
+import { generarTicketHTML } from '@/lib/ticket-generator';
+
+interface Item {
+  id?: string;
+  receta_id?: number;
+  nombre: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+}
+
+interface Mesa {
+  id: number;
+  numero: number;
+  estado: 'libre' | 'ocupada' | 'pagando';
+  total_consumido: number;
+  items: Item[];
+  fecha_abierta?: string;
+}
+
+interface MesaModalProps {
+  mesa: Mesa;
+  onClose: () => void;
+}
+
+export function MesaModal({ mesa, onClose }: MesaModalProps) {
+  const [items, setItems] = useState<Item[]>(mesa.items || []);
+  const [showSelector, setShowSelector] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [metodo_pago, setMetodoPago] = useState('efectivo');
+
+  const total = items.reduce((sum, item) => sum + item.subtotal, 0);
+
+  const handleAddItem = (newItem: Item) => {
+    // Check if item already exists
+    const existingIndex = items.findIndex((i) => i.receta_id === newItem.receta_id || i.nombre === newItem.nombre);
+
+    if (existingIndex >= 0) {
+      // Update quantity
+      const updated = [...items];
+      updated[existingIndex].cantidad += newItem.cantidad;
+      updated[existingIndex].subtotal = updated[existingIndex].cantidad * updated[existingIndex].precio_unitario;
+      setItems(updated);
+    } else {
+      setItems([...items, { ...newItem, id: Date.now().toString() }]);
+    }
+
+    setShowSelector(false);
+    toast.success('Producto agregado');
+    saveMesa([...items, newItem]);
+  };
+
+  const handleRemoveItem = (id: string) => {
+    const updated = items.filter((item) => item.id !== id);
+    setItems(updated);
+    saveMesa(updated);
+  };
+
+  const handleQuantityChange = (id: string, newQuantity: number) => {
+    if (newQuantity < 1) return;
+
+    const updated = items.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          cantidad: newQuantity,
+          subtotal: newQuantity * item.precio_unitario,
+        };
+      }
+      return item;
+    });
+
+    setItems(updated);
+    saveMesa(updated);
+  };
+
+  const saveMesa = async (itemsToSave: Item[]) => {
+    try {
+      const total = itemsToSave.reduce((sum, item) => sum + item.subtotal, 0);
+
+      const res = await fetch(`/api/mesas/${mesa.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: itemsToSave,
+          total_consumido: total,
+          estado: itemsToSave.length > 0 ? 'ocupada' : 'libre',
+        }),
+      });
+
+      if (!res.ok) {
+        toast.error('Error al guardar mesa');
+      }
+    } catch (error) {
+      console.error('Error saving mesa:', error);
+    }
+  };
+
+  const handleCloseMesa = async () => {
+    if (items.length === 0) {
+      toast.error('Agrega al menos un producto antes de cerrar');
+      return;
+    }
+
+    if (!confirm(`¿Cerrar Mesa #${mesa.numero} con total $${total.toLocaleString('es-AR')}?`)) {
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const res = await fetch(`/api/mesas/${mesa.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          metodo_pago,
+          notas: `Mesa ${mesa.numero}`,
+        }),
+      });
+
+      if (res.ok) {
+        toast.success('Mesa cerrada y venta creada');
+        onClose();
+      } else {
+        toast.error('Error al cerrar mesa');
+      }
+    } catch (error) {
+      toast.error('Error al cerrar mesa');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const ticketHTML = generarTicketHTML(
+    { numero: mesa.numero, fecha_abierta: mesa.fecha_abierta },
+    items,
+    total,
+    'OpsBite'
+  );
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="sticky top-0 bg-white border-b p-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Mesa #{mesa.numero}</h2>
+            <p className="text-sm text-gray-500">
+              {mesa.fecha_abierta && new Date(mesa.fecha_abierta).toLocaleTimeString('es-AR')}
+            </p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <X size={24} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-4 space-y-4">
+          {/* Items Table */}
+          {items.length > 0 && (
+            <div className="bg-gray-50 rounded-lg p-4">
+              <h3 className="font-semibold text-gray-900 mb-3">Consumo</h3>
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {items.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between bg-white p-2 rounded border">
+                    <div className="flex-1">
+                      <p className="font-medium text-sm">{item.nombre}</p>
+                      <p className="text-xs text-gray-500">${item.precio_unitario.toLocaleString('es-AR')}</p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleQuantityChange(item.id || '', item.cantidad - 1)}
+                        className="px-2 py-1 bg-gray-200 rounded text-sm"
+                        disabled={item.cantidad <= 1}
+                      >
+                        −
+                      </button>
+                      <span className="w-6 text-center font-medium text-sm">{item.cantidad}</span>
+                      <button
+                        onClick={() => handleQuantityChange(item.id || '', item.cantidad + 1)}
+                        className="px-2 py-1 bg-gray-200 rounded text-sm"
+                      >
+                        +
+                      </button>
+                      <span className="font-semibold text-sm w-16 text-right">
+                        ${item.subtotal.toLocaleString('es-AR')}
+                      </span>
+                      <button
+                        onClick={() => handleRemoveItem(item.id || '')}
+                        className="text-red-500 hover:text-red-700 transition"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Selector */}
+          {showSelector && (
+            <div className="border-2 border-amber-300 rounded-lg p-4 bg-amber-50">
+              <SelectorProductos onSelect={handleAddItem} />
+              <button
+                onClick={() => setShowSelector(false)}
+                className="w-full mt-3 bg-gray-200 text-gray-700 py-2 rounded-lg"
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
+
+          {/* Preview */}
+          {showPreview && (
+            <PreviewTicket html={ticketHTML} onClose={() => setShowPreview(false)} />
+          )}
+
+          {/* Total */}
+          <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+            <div className="flex justify-between items-center">
+              <span className="text-lg font-bold text-gray-900">TOTAL</span>
+              <span className="text-2xl font-bold text-orange-600">
+                ${total.toLocaleString('es-AR')}
+              </span>
+            </div>
+          </div>
+
+          {/* Método de Pago */}
+          {items.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Método de Pago</label>
+              <select
+                value={metodo_pago}
+                onChange={(e) => setMetodoPago(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+              >
+                <option value="efectivo">💵 Efectivo</option>
+                <option value="tarjeta">💳 Tarjeta</option>
+                <option value="transferencia">🏦 Transferencia</option>
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* Buttons */}
+        <div className="sticky bottom-0 bg-white border-t p-4 flex flex-col sm:flex-row gap-2">
+          {!showSelector && !showPreview && (
+            <>
+              <button
+                onClick={() => setShowSelector(true)}
+                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700"
+              >
+                <Plus size={18} /> Agregar Producto
+              </button>
+
+              {items.length > 0 && (
+                <>
+                  <button
+                    onClick={() => setShowPreview(true)}
+                    className="flex items-center justify-center gap-2 bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700"
+                  >
+                    <Eye size={18} /> Ver Cuenta
+                  </button>
+
+                  <button
+                    onClick={handleCloseMesa}
+                    disabled={saving}
+                    className="flex-1 flex items-center justify-center gap-2 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                  >
+                    <CreditCard size={18} /> {saving ? 'Cerrando...' : 'Pagar y Cerrar'}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
