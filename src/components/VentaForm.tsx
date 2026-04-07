@@ -73,9 +73,9 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
   const handleAddItem = useCallback((item: { nombre: string; receta_id?: number; precio_unitario: number; unidades_rinde?: number }) => {
     setItems(prev => [...prev, {
       ...item,
-      cantidad: 0,
-      bolsas_completas: undefined,
-      unidades_sueltas: undefined,
+      cantidad: 1,
+      bolsas_completas: 0,
+      unidades_sueltas: 0,
     }]);
   }, []);
 
@@ -189,13 +189,12 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
             {items.length > 0 && (
               <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
                 {items.map((item, idx) => {
-                  const unidades_rinde = item.unidades_rinde || 4; // Default 4 si no está definido
-                  const bolsas = typeof item.bolsas_completas === 'number' ? item.bolsas_completas : '';
-                  const sueltas = typeof item.unidades_sueltas === 'number' ? item.unidades_sueltas : '';
-                  const bolsasNum = typeof bolsas === 'number' ? bolsas : 0;
-                  const sueltasNum = typeof sueltas === 'number' ? sueltas : 0;
-                  const totalUnidades = (bolsasNum * unidades_rinde) + sueltasNum;
+                  const unidades_rinde = item.unidades_rinde || 1;
+                  const bolsas = item.bolsas_completas || 0;
+                  const sueltas = item.unidades_sueltas || 0;
+                  const totalUnidades = (bolsas * unidades_rinde) + sueltas;
                   const subtotal = totalUnidades * item.precio_unitario;
+                  const mostrarCamposBolsas = unidades_rinde > 1;
 
                   return (
                     <div key={idx} className="bg-slate-50 p-4 rounded-md border border-slate-200 space-y-3">
@@ -203,7 +202,9 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
                           <p className="text-sm font-semibold text-slate-900">{item.nombre}</p>
-                          <p className="text-xs text-slate-500">Producto original: {unidades_rinde} unidades por bolsa</p>
+                          {mostrarCamposBolsas && (
+                            <p className="text-xs text-slate-500">Bolsa: {unidades_rinde} unidades</p>
+                          )}
                         </div>
                         <button
                           onClick={() => removeItem(idx)}
@@ -216,43 +217,44 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
 
                       {/* Campos de cantidad */}
                       <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="text-xs font-medium text-slate-600 block mb-1">
-                            Bolsas Completas
-                          </label>
-                          <div className="flex gap-1 items-center">
-                            <input
-                              type="number"
-                              value={bolsas}
-                              onChange={(e) => updateItem(idx, 'bolsas_completas', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value) || 0))}
-                              min="0"
-                              placeholder="0"
-                              className="flex-1 px-2 py-2 border border-slate-300 rounded-md text-sm"
-                            />
-                            <button
-                              onClick={() => updateItem(idx, 'bolsas_completas', bolsasNum + 1)}
-                              className="bg-green-500 hover:bg-green-600 text-white px-2 py-2 rounded-md transition-colors"
-                            >
-                              <Plus className="w-4 h-4" />
-                            </button>
+                        {mostrarCamposBolsas && (
+                          <div>
+                            <label className="text-xs font-medium text-slate-600 block mb-1">
+                              Bolsas Completas
+                            </label>
+                            <div className="flex gap-1 items-center">
+                              <input
+                                type="number"
+                                value={bolsas}
+                                onChange={(e) => updateItem(idx, 'bolsas_completas', Math.max(0, parseInt(e.target.value) || 0))}
+                                min="0"
+                                className="flex-1 px-2 py-2 border border-slate-300 rounded-md text-sm"
+                              />
+                              <button
+                                onClick={() => updateItem(idx, 'bolsas_completas', bolsas + 1)}
+                                className="bg-green-500 hover:bg-green-600 text-white px-2 py-2 rounded-md transition-colors"
+                              >
+                                <Plus className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        )}
 
                         <div>
                           <label className="text-xs font-medium text-slate-600 block mb-1">
-                            Unidades Sueltas
+                            {mostrarCamposBolsas ? 'Unidades Sueltas' : 'Cantidad'}
                           </label>
                           <div className="flex gap-1 items-center">
                             <input
                               type="number"
-                              value={sueltas}
-                              onChange={(e) => updateItem(idx, 'unidades_sueltas', e.target.value === '' ? undefined : Math.max(0, parseInt(e.target.value) || 0))}
+                              value={mostrarCamposBolsas ? sueltas : item.cantidad}
+                              onChange={(e) => updateItem(idx, mostrarCamposBolsas ? 'unidades_sueltas' : 'cantidad', Math.max(0, parseInt(e.target.value) || 0))}
                               min="0"
-                              placeholder="0"
                               className="flex-1 px-2 py-2 border border-slate-300 rounded-md text-sm"
                             />
                             <button
-                              onClick={() => updateItem(idx, 'unidades_sueltas', sueltasNum + 1)}
+                              onClick={() => updateItem(idx, mostrarCamposBolsas ? 'unidades_sueltas' : 'cantidad',
+                                (mostrarCamposBolsas ? sueltas : item.cantidad) + 1)}
                               className="bg-green-500 hover:bg-green-600 text-white px-2 py-2 rounded-md transition-colors"
                             >
                               <Plus className="w-4 h-4" />
@@ -264,7 +266,7 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
                       {/* Precio editable */}
                       <div>
                         <label className="text-xs font-medium text-slate-600 block mb-1">
-                          Precio por Unidad
+                          Precio Unitario (clickea para editar)
                         </label>
                         <input
                           type="number"
@@ -275,9 +277,9 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
                       </div>
 
                       {/* Resumen */}
-                      <div className="pt-2 border-t border-slate-200">
-                        <div className="flex justify-between items-center text-xs text-slate-600 mb-1">
-                          <span>{totalUnidades} unidad{totalUnidades !== 1 ? 'es' : ''} × ${item.precio_unitario}</span>
+                      <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
+                        <div className="text-xs text-slate-600">
+                          {totalUnidades} unidad{totalUnidades !== 1 ? 'es' : ''} × ${item.precio_unitario}
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-semibold text-slate-900">
