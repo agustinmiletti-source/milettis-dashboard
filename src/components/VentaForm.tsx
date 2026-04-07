@@ -17,6 +17,7 @@ interface VentaItem {
   nombre: string;
   cantidad: number;
   precio_unitario: number;
+  precio_bolsa?: number; // Precio original de la bolsa completa
   unidades_rinde?: number;
   bolsas_completas?: number;
   unidades_sueltas?: number;
@@ -54,11 +55,14 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
   const { errors, validate } = useFormValidation(VentaSchema);
 
   const totalVenta = items.reduce((sum, item) => {
-    const unidades_rinde = item.unidades_rinde || 1;
+    const unidades_rinde = item.unidades_rinde || 4;
+    const precio_bolsa = item.precio_bolsa || item.precio_unitario;
     const bolsas = item.bolsas_completas || 0;
     const sueltas = item.unidades_sueltas || 0;
-    const totalUnidades = (bolsas * unidades_rinde) + sueltas;
-    return sum + (totalUnidades * item.precio_unitario);
+    const precioUnitarioAutomatico = sueltas > 0 ? Math.round(precio_bolsa / unidades_rinde) : item.precio_unitario;
+    const subtotalBolsas = bolsas * precio_bolsa;
+    const subtotalSueltas = sueltas * precioUnitarioAutomatico;
+    return sum + subtotalBolsas + subtotalSueltas;
   }, 0);
   const vuelto = montoEntregado !== '' ? (montoEntregado as number) - totalVenta : 0;
 
@@ -74,6 +78,7 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
     setItems(prev => [...prev, {
       ...item,
       cantidad: 0,
+      precio_bolsa: item.precio_unitario, // Guardar el precio original de la bolsa
       bolsas_completas: undefined,
       unidades_sueltas: undefined,
     }]);
@@ -100,16 +105,18 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
     const payload = {
       fecha_venta,
       items: items.map(item => {
-        const unidades_rinde = item.unidades_rinde || 1;
+        const unidades_rinde = item.unidades_rinde || 4;
+        const precio_bolsa = item.precio_bolsa || item.precio_unitario;
         const bolsas = item.bolsas_completas || 0;
         const sueltas = item.unidades_sueltas || 0;
         const cantidadTotal = (bolsas * unidades_rinde) + sueltas;
+        const precioUnitarioAutomatico = sueltas > 0 ? Math.round(precio_bolsa / unidades_rinde) : item.precio_unitario;
 
         return {
           receta_id: item.receta_id,
           nombre: item.nombre,
           cantidad: cantidadTotal,
-          precio_unitario: item.precio_unitario,
+          precio_unitario: precioUnitarioAutomatico,
         };
       }),
       metodo_pago,
@@ -190,12 +197,22 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
               <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
                 {items.map((item, idx) => {
                   const unidades_rinde = item.unidades_rinde || 4; // Default 4 si no está definido
+                  const precio_bolsa = item.precio_bolsa || item.precio_unitario;
                   const bolsas = typeof item.bolsas_completas === 'number' ? item.bolsas_completas : '';
                   const sueltas = typeof item.unidades_sueltas === 'number' ? item.unidades_sueltas : '';
                   const bolsasNum = typeof bolsas === 'number' ? bolsas : 0;
                   const sueltasNum = typeof sueltas === 'number' ? sueltas : 0;
+
+                  // Si hay unidades sueltas, calcular automáticamente el precio unitario
+                  const precioUnitarioAutomatico = sueltasNum > 0 ? Math.round(precio_bolsa / unidades_rinde) : item.precio_unitario;
+                  const precioAMostrar = item.precio_unitario !== precioUnitarioAutomatico ? item.precio_unitario : precioUnitarioAutomatico;
+
+                  // Calcular subtotal: bolsas completas + unidades sueltas
+                  const subtotalBolsas = bolsasNum * precio_bolsa;
+                  const subtotalSueltas = sueltasNum * precioUnitarioAutomatico;
+                  const subtotal = subtotalBolsas + subtotalSueltas;
+
                   const totalUnidades = (bolsasNum * unidades_rinde) + sueltasNum;
-                  const subtotal = totalUnidades * item.precio_unitario;
 
                   return (
                     <div key={idx} className="bg-slate-50 p-4 rounded-md border border-slate-200 space-y-3">
@@ -264,7 +281,9 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
                       {/* Precio editable */}
                       <div>
                         <label className="text-xs font-medium text-slate-600 block mb-1">
-                          Precio por Unidad
+                          {sueltasNum > 0
+                            ? `Precio por Unidad (autocalculado: $${precioUnitarioAutomatico}, editable)`
+                            : 'Precio por Bolsa (editable)'}
                         </label>
                         <input
                           type="number"
@@ -276,8 +295,19 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
 
                       {/* Resumen */}
                       <div className="pt-2 border-t border-slate-200">
-                        <div className="flex justify-between items-center text-xs text-slate-600 mb-1">
-                          <span>{totalUnidades} unidad{totalUnidades !== 1 ? 'es' : ''} × ${item.precio_unitario}</span>
+                        <div className="text-xs text-slate-600 space-y-1 mb-2">
+                          {bolsasNum > 0 && (
+                            <div className="flex justify-between">
+                              <span>{bolsasNum} bolsa{bolsasNum !== 1 ? 's' : ''} × ${precio_bolsa}</span>
+                              <span>${(subtotalBolsas).toLocaleString('es-AR')}</span>
+                            </div>
+                          )}
+                          {sueltasNum > 0 && (
+                            <div className="flex justify-between">
+                              <span>{sueltasNum} unidad{sueltasNum !== 1 ? 'es' : ''} × ${precioUnitarioAutomatico}</span>
+                              <span>${(subtotalSueltas).toLocaleString('es-AR')}</span>
+                            </div>
+                          )}
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-semibold text-slate-900">
@@ -296,11 +326,14 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
                     <p className="text-2xl font-bold text-orange-600">
                       ${items
                         .reduce((sum, item) => {
-                          const unidades_rinde = item.unidades_rinde || 1;
+                          const unidades_rinde = item.unidades_rinde || 4;
+                          const precio_bolsa = item.precio_bolsa || item.precio_unitario;
                           const bolsas = item.bolsas_completas || 0;
                           const sueltas = item.unidades_sueltas || 0;
-                          const totalUnidades = (bolsas * unidades_rinde) + sueltas;
-                          return sum + (totalUnidades * item.precio_unitario);
+                          const precioUnitarioAutomatico = sueltas > 0 ? Math.round(precio_bolsa / unidades_rinde) : item.precio_unitario;
+                          const subtotalBolsas = bolsas * precio_bolsa;
+                          const subtotalSueltas = sueltas * precioUnitarioAutomatico;
+                          return sum + subtotalBolsas + subtotalSueltas;
                         }, 0)
                         .toLocaleString('es-AR')}
                     </p>
