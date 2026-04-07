@@ -180,7 +180,8 @@ BEGIN
       ('Transporte / Delivery', '🚚', 10, v_negocio_id),
       ('Limpieza', '🧹', 11, v_negocio_id),
       ('Marketing / Publicidad', '📣', 12, v_negocio_id),
-      ('Otros', '📋', 13, v_negocio_id);
+      ('Otros', '📋', 13, v_negocio_id),
+      ('Mercadería', '📦', 14, v_negocio_id);
   END IF;
 
   -- Seed ingresos categories

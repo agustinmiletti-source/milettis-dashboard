@@ -167,7 +167,7 @@ export default function InventarioPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Inventario</h1>
-          <p className="text-slate-600">Gestión de stock e insumos</p>
+          <p className="text-slate-600">Gestión de stock e insumos. Compras se registran automáticamente en Finanzas</p>
         </div>
         <Package className="w-10 h-10 text-orange-500" />
       </div>
@@ -295,7 +295,13 @@ export default function InventarioPage() {
 
           {/* COMPRA TAB */}
           {activeTab === 'compra' && (
-            <form onSubmit={handleRegistrarCompra} className="max-w-md space-y-4">
+            <div className="space-y-4">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                <p className="text-sm text-blue-800">
+                  💡 <strong>Tip:</strong> Cuando registres una compra, automáticamente se agregará un gasto en la sección Finanzas bajo la categoría "Mercadería"
+                </p>
+              </div>
+              <form onSubmit={handleRegistrarCompra} className="max-w-md space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2">
                   Insumo <span className="text-red-500">*</span>
@@ -376,7 +382,8 @@ export default function InventarioPage() {
                 <Plus className="w-4 h-4" />
                 {compraSaving ? 'Registrando...' : 'Registrar Compra'}
               </button>
-            </form>
+              </form>
+            </div>
           )}
 
           {/* MOVIMIENTOS TAB */}

@@ -145,58 +145,89 @@ El usuario debe:
 ## Sistema de Gestión de Inventario
 
 ### Overview
-Tracking automático de consumo de insumos basado en ventas realizadas. Cuando se crea una venta con recetas, el sistema calcula automáticamente qué ingredientes se consumieron y deduce del stock.
+Sistema integrado de stock + finanzas:
+- **Consumo automático:** Cuando vendes, se deducen automáticamente los ingredientes
+- **Compras vinculadas:** Cuando compras insumos, se registra automáticamente como gasto en finanzas
 
 ### Base de Datos
-- **Tabla modificada:** `insumos`
-  - Nuevos campos: `stock_actual`, `stock_minimo`, `punto_reorden`
 
-- **Tabla nueva:** `inventario_movimientos`
-  - Auditoría completa: id, negocio_id, insumo_id, tipo, cantidad, stock_anterior, stock_nuevo
-  - Tipos: 'compra', 'consumo', 'ajuste', 'devolucion'
-  - origen_id para vincular con venta/compra origen
-  - created_by para rastrear quién hizo el movimiento
+**Cambios a insumos:**
+- `stock_actual` - stock disponible
+- `stock_minimo` - alerta crítica
+- `punto_reorden` - cantidad sugerida para comprar
 
-- **Tabla nueva:** `consumo_diario`
-  - Agregación desnormalizada para reportes rápidos
-  - Campos: negocio_id, insumo_id, fecha, cantidad_consumida, numero_ventas
-  - UNIQUE constraint en (negocio_id, insumo_id, fecha)
+**Tabla inventario_movimientos** (auditoría):
+- Tipos: 'compra', 'consumo', 'ajuste', 'devolucion'
+- Campos: negocio_id, insumo_id, cantidad, stock_anterior/nuevo, origen_id, created_by
+- Permite rastrear cada cambio de stock
 
-### Lógica de Consumo en Ventas
-Cuando se crea una venta (POST /api/ventas):
-1. Por cada item vendido (con receta_id)
-2. Obtener receta y sus ingredientes
-3. Calcular cantidad_consumida = cantidad_ingrediente × (cantidad_vendida / unidades_rinde)
-4. Descontar de insumo.stock_actual
-5. Registrar en inventario_movimientos con tipo='consumo'
-6. Actualizar consumo_diario para ese insumo+fecha
+**Tabla consumo_diario** (agregación):
+- Resumen diario por insumo
+- Campos: negocio_id, insumo_id, fecha, cantidad_consumida, numero_ventas
+- UNIQUE(negocio_id, insumo_id, fecha) - evita duplicados
+
+**Categoría "Mercadería" en gastos_categorias:**
+- Se crea automáticamente en nuevos usuarios
+- Se agregó con migración 009 para usuarios existentes
+- Recibe gasto automático cuando se registra compra en inventario
+
+### Flujos de Integración
+
+**1. Consumo automático en ventas (POST /api/ventas):**
+- Por cada item vendido con receta_id
+- Obtiene ingredientes de la receta
+- Calcula: cantidad_consumida = cantidad_ingrediente × (cantidad_vendida / unidades_rinde)
+- Deduce de stock_actual
+- Registra en inventario_movimientos (tipo='consumo')
+- Actualiza consumo_diario
+
+**2. Compras automáticas en finanzas (POST /api/inventario/compra):**
+- Cuando registras una compra de insumos
+- Incrementa stock_actual del insumo
+- Registra en inventario_movimientos (tipo='compra')
+- **Automáticamente** crea gasto en gastos_mensuales:
+  * Categoría: "Mercadería" (emoji 📦)
+  * Monto: cantidad × precio_unitario
+  * Mes: mes actual
 
 ### API Endpoints
 
-**GET /api/inventario/resumen** - Stock summary
-- Retorna: todos insumos con status (crítico/bajo/ok)
-- Resumen: total, criticos, bajos, ok
+**GET /api/inventario/resumen** - Estado actual de stock
+```
+Retorna: insumos + resumen { total, criticos, bajos, ok }
+Status: 'crítico' (≤ mínimo), 'bajo', 'ok'
+```
 
 **POST /api/inventario/compra** - Registrar compra
-- Body: { insumo_id, cantidad, precio_unitario, proveedor?, notas? }
-- Incrementa stock_actual
-- Registra movimiento con tipo='compra'
+```
+Body: { insumo_id, cantidad, precio_unitario, proveedor?, notas? }
+Efectos:
+  1. Incrementa stock_actual
+  2. Registra en inventario_movimientos (tipo='compra')
+  3. ✅ AUTOMÁTICO: Crea gasto en gastos_mensuales (categoría Mercadería)
+```
 
-**GET /api/inventario/movimientos** - Historial
-- Query params: insumo_id?, tipo?, fecha_inicio?, fecha_fin?, limit=100
-- Retorna: array de movimientos con detalles
+**GET /api/inventario/movimientos** - Historial de cambios
+```
+Queries: insumo_id?, tipo?, fecha_inicio?, fecha_fin?, limit=100
+Retorna: movimientos con detalles de stock antes/después
+```
 
 **GET /api/inventario/consumo** - Análisis y proyecciones
-- Query: insumo_id required, dias=30 optional
-- Retorna:
-  * estadisticas: total_consumido, promedio_diario, total_ventas
-  * proyecciones: dias_restantes, proxima_compra_sugerida, fecha_agotamiento
-  * consumo_historico: array de consumo diario
+```
+Query: insumo_id (required), dias=30 (default)
+Retorna:
+  - estadisticas: total consumido, promedio/día, # ventas
+  - proyecciones: días restantes, compra sugerida, fecha agotamiento
+  - grafico: consumo histórico
+```
 
-**PUT /api/inventario/ajuste** - Ajuste manual de stock
-- Query: insumo_id required
-- Body: { stock_actual, stock_minimo?, punto_reorden? }
-- Para inventarios físicos o ajustes
+**PUT /api/inventario/ajuste** - Ajuste manual
+```
+Query: insumo_id (required)
+Body: { stock_actual, stock_minimo?, punto_reorden? }
+Para: inventarios físicos, merma, devoluciones
+```
 
 ### Frontend
 
@@ -229,10 +260,20 @@ Cuando se crea una venta (POST /api/ventas):
 - RLS filtra por negocio_id en todas las operaciones
 
 ### Integración con Ventas
-- Función `deductStockFromSale()` en `lib/inventory-service.ts`
-- Se llama automáticamente en POST /api/ventas
-- Maneja recetas simples y compuestas
-- Response incluye `inventarioResumen` con detalles del consumo
+
+**POST /api/ventas - Auto-deducción de stock**
+```
+Automáticamente después de crear venta:
+  1. Por cada item con receta_id
+  2. Obtiene ingredientes y sus cantidades
+  3. Deduce: cantidad_ingrediente × (cantidad_vendida / unidades_rinde)
+  4. Actualiza stock_actual de cada insumo
+  5. Registra en inventario_movimientos (tipo='consumo')
+  6. Actualiza consumo_diario para ese insumo+fecha
+
+Usando: deductStockFromSale() en lib/inventory-service.ts
+Response: incluye inventarioResumen[] con qué se consumió
+```
 
 ## Deploy
 - Push a main → Vercel auto-deploy
