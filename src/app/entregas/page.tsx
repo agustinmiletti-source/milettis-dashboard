@@ -363,11 +363,16 @@ export default function EntregasPage() {
 
               {/* Items List */}
               <div className="mt-3 pt-3 border-t border-slate-100 space-y-1">
-                {entrega.items.map((item, idx) => (
-                  <p key={idx} className="text-sm text-slate-600">
-                    • {item.nombre} x{item.cantidad} = ${(item.cantidad * item.precio_unitario).toLocaleString()}
-                  </p>
-                ))}
+                {entrega.items.map((item, idx) => {
+                  const cant = typeof item.cantidad === 'number' ? item.cantidad : parseFloat(item.cantidad as string);
+                  const precio = typeof item.precio_unitario === 'number' ? item.precio_unitario : parseFloat(item.precio_unitario as string);
+                  const subtotal = isNaN(cant) || isNaN(precio) ? 0 : (cant * precio);
+                  return (
+                    <p key={idx} className="text-sm text-slate-600">
+                      • {item.nombre} x{item.cantidad} = ${subtotal.toLocaleString()}
+                    </p>
+                  );
+                })}
               </div>
 
               {/* Delete Button */}
