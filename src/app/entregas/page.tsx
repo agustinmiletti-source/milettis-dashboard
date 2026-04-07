@@ -33,7 +33,7 @@ export default function EntregasPage() {
     fecha_venta: new Date().toISOString().split('T')[0],
     cliente_nombre: '',
     cliente_telefono: '',
-    items: [{ nombre: '', cantidad: 1, precio_unitario: 0 }],
+    items: [{ nombre: '', cantidad: '', precio_unitario: '' }],
     tipo: 'delivery',
     notas: '',
   });
@@ -60,7 +60,7 @@ export default function EntregasPage() {
   const handleAddItem = () => {
     setFormData({
       ...formData,
-      items: [...formData.items, { nombre: '', cantidad: 1, precio_unitario: 0 }],
+      items: [...formData.items, { nombre: '', cantidad: '', precio_unitario: '' }],
     });
   };
 
@@ -71,7 +71,12 @@ export default function EntregasPage() {
 
   const handleItemChange = (index: number, field: string, value: any) => {
     const newItems = [...formData.items];
-    newItems[index] = { ...newItems[index], [field]: field === 'nombre' ? value : parseFloat(value) || 0 };
+    if (field === 'nombre') {
+      newItems[index] = { ...newItems[index], [field]: value };
+    } else {
+      // Para cantidad y precio, permitir vacío o números
+      newItems[index] = { ...newItems[index], [field]: value === '' ? '' : parseFloat(value) || '' };
+    }
     setFormData({ ...formData, items: newItems });
   };
 
@@ -102,7 +107,7 @@ export default function EntregasPage() {
         fecha_venta: new Date().toISOString().split('T')[0],
         cliente_nombre: '',
         cliente_telefono: '',
-        items: [{ nombre: '', cantidad: 1, precio_unitario: 0 }],
+        items: [{ nombre: '', cantidad: '', precio_unitario: '' }],
         tipo: 'delivery',
         notas: '',
       });
@@ -236,7 +241,9 @@ export default function EntregasPage() {
                     className="w-24 px-3 py-2 border border-slate-300 rounded-md text-sm"
                   />
                   <span className="px-3 py-2 bg-slate-100 rounded-md text-sm font-medium min-w-24">
-                    ${(item.cantidad * item.precio_unitario).toLocaleString()}
+                    ${(typeof item.cantidad === 'number' && typeof item.precio_unitario === 'number'
+                      ? (item.cantidad * item.precio_unitario).toLocaleString()
+                      : '0')}
                   </span>
                   {formData.items.length > 1 && (
                     <button
@@ -271,7 +278,11 @@ export default function EntregasPage() {
 
             <div className="flex justify-between items-center pt-4 border-t">
               <div className="text-lg font-bold">
-                Total: ${formData.items.reduce((sum, i) => sum + i.cantidad * i.precio_unitario, 0).toLocaleString()}
+                Total: ${formData.items.reduce((sum, i) => {
+                  const cant = typeof i.cantidad === 'number' ? i.cantidad : 0;
+                  const precio = typeof i.precio_unitario === 'number' ? i.precio_unitario : 0;
+                  return sum + (cant * precio);
+                }, 0).toLocaleString()}
               </div>
               <div className="flex gap-2">
                 <button
