@@ -7,8 +7,8 @@ import { toast } from 'sonner';
 interface Item {
   receta_id?: number;
   nombre: string;
-  cantidad: number;
-  precio_unitario: number;
+  cantidad: string | number;
+  precio_unitario: string | number;
   subtotal?: number;
 }
 
@@ -82,7 +82,11 @@ export default function EntregasPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.items.some(i => !i.nombre || i.cantidad <= 0 || i.precio_unitario <= 0)) {
+    if (formData.items.some(i => {
+      const cantidad = typeof i.cantidad === 'string' ? parseFloat(i.cantidad) : i.cantidad;
+      const precio = typeof i.precio_unitario === 'string' ? parseFloat(i.precio_unitario) : i.precio_unitario;
+      return !i.nombre || isNaN(cantidad) || isNaN(precio) || cantidad <= 0 || precio <= 0;
+    })) {
       toast.error('Completa todos los items');
       return;
     }
