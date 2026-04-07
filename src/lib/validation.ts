@@ -194,3 +194,15 @@ export type Impresad = z.infer<typeof ImpresadSchema>;
 export type AjusteStock = z.infer<typeof AjusteStockSchema>;
 export type Compra = z.infer<typeof CompraSchema>;
 export type InventarioMovimiento = z.infer<typeof InventarioMovimientoSchema>;
+
+// Entregas/Delivery Pendientes
+export const VentaPendienteSchema = z.object({
+  fecha_venta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato: YYYY-MM-DD"),
+  items: z.array(VentaItemSchema).min(1, "Agrega al menos 1 item"),
+  cliente_nombre: z.string().max(100, "Máximo 100 caracteres").optional(),
+  cliente_telefono: z.string().max(20, "Máximo 20 caracteres").optional(),
+  tipo: z.enum(['delivery', 'reserva']).default('delivery'),
+  notas: z.string().max(500, "Máximo 500 caracteres").optional(),
+});
+
+export type VentaPendiente = z.infer<typeof VentaPendienteSchema>;

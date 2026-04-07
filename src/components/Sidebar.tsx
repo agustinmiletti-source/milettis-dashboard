@@ -8,6 +8,7 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 const links = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
+  { href: '/entregas', label: 'Entregas', icon: Package },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/insumos', label: 'Insumos', icon: Package },
   { href: '/inventario', label: 'Inventario', icon: TrendingUp },
