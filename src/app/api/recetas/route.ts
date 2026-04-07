@@ -85,6 +85,7 @@ export async function GET() {
       const categoria = Array.isArray(r.receta_categorias) ? r.receta_categorias[0] : r.receta_categorias;
       return {
         ...r,
+        unidades_rinde: r.unidades_rinde,
         categoria_id: r.categoria_id,
         categoria_nombre: categoria?.nombre || null,
         categoria_emoji: categoria?.emoji || null,
