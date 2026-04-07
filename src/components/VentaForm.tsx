@@ -17,6 +17,7 @@ interface VentaItem {
   nombre: string;
   cantidad: number;
   precio_unitario: number;
+  descripcion?: string; // Para detallar composición (ej: viandas)
 }
 
 interface Venta {
@@ -90,6 +91,7 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
         nombre: item.nombre,
         cantidad: item.cantidad,
         precio_unitario: item.precio_unitario,
+        descripcion: item.descripcion || undefined,
       })),
       metodo_pago,
       notas: notas || undefined,
@@ -168,39 +170,55 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
             {items.length > 0 && (
               <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
                 {items.map((item, idx) => (
-                  <div key={idx} className="flex gap-2 items-end bg-slate-50 p-3 rounded-md">
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-slate-900">{item.nombre}</p>
-                      <p className="text-xs text-slate-500">${item.precio_unitario}</p>
-                    </div>
-                    <div className="flex gap-1 items-center">
-                      <input
-                        type="number"
-                        value={item.cantidad}
-                        onChange={(e) => updateItem(idx, 'cantidad', parseInt(e.target.value) || 1)}
-                        min="1"
-                        className="w-16 px-2 py-2 border border-slate-300 rounded-md text-sm"
-                        placeholder="Cant."
-                      />
+                  <div key={idx} className="bg-slate-50 p-3 rounded-md border border-slate-200 space-y-2">
+                    {/* Nombre y precio */}
+                    <div className="flex gap-2 items-start justify-between">
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-slate-900">{item.nombre}</p>
+                        <p className="text-xs text-slate-500">${item.precio_unitario}</p>
+                      </div>
                       <button
-                        onClick={() => updateItem(idx, 'cantidad', item.cantidad + 1)}
-                        className="bg-green-500 hover:bg-green-600 text-white px-2 py-2 rounded-md transition-colors"
-                        title="Agregar 1 unidad"
+                        onClick={() => removeItem(idx)}
+                        className="text-red-500 hover:text-red-700 p-1"
                       >
-                        <Plus className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                    <div className="text-right min-w-[60px]">
-                      <p className="text-sm font-semibold text-slate-900">
-                        ${(item.cantidad * item.precio_unitario).toLocaleString('es-AR')}
-                      </p>
+
+                    {/* Campo de descripción (para viandas, etc) */}
+                    <input
+                      type="text"
+                      value={item.descripcion || ''}
+                      onChange={(e) => updateItem(idx, 'descripcion', e.target.value)}
+                      placeholder="Ej: Milanesa napolitana con papas y ensalada"
+                      className="w-full px-2 py-1 border border-slate-300 rounded-md text-sm text-slate-600"
+                    />
+
+                    {/* Cantidad y total */}
+                    <div className="flex gap-2 items-center justify-between">
+                      <div className="flex gap-1 items-center">
+                        <input
+                          type="number"
+                          value={item.cantidad}
+                          onChange={(e) => updateItem(idx, 'cantidad', parseInt(e.target.value) || 1)}
+                          min="1"
+                          className="w-16 px-2 py-2 border border-slate-300 rounded-md text-sm"
+                          placeholder="Cant."
+                        />
+                        <button
+                          onClick={() => updateItem(idx, 'cantidad', item.cantidad + 1)}
+                          className="bg-green-500 hover:bg-green-600 text-white px-2 py-2 rounded-md transition-colors"
+                          title="Agregar 1 unidad"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-slate-900">
+                          ${(item.cantidad * item.precio_unitario).toLocaleString('es-AR')}
+                        </p>
+                      </div>
                     </div>
-                    <button
-                      onClick={() => removeItem(idx)}
-                      className="text-red-500 hover:text-red-700 p-2"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
                 ))}
 
