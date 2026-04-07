@@ -6,6 +6,7 @@ interface Receta {
   id: number;
   nombre: string;
   precio_venta: number;
+  unidades_rinde?: number;
   categoria_id?: number;
   categoria_nombre?: string;
   categoria_emoji?: string;
@@ -20,7 +21,7 @@ interface Categoria {
 
 interface SelectorProductosProps {
   recetas: Receta[];
-  onSelectProduct: (item: { nombre: string; receta_id?: number; precio_unitario: number }) => void;
+  onSelectProduct: (item: { nombre: string; receta_id?: number; precio_unitario: number; unidades_rinde?: number }) => void;
 }
 
 type SelectMode = 'closed' | 'categoria' | 'custom' | 'receta';
@@ -56,6 +57,7 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
       nombre: receta.nombre,
       receta_id: receta.id,
       precio_unitario: receta.precio_venta,
+      unidades_rinde: receta.unidades_rinde,
     });
     setMode('closed');
     setSearchReceta('');
