@@ -21,9 +21,9 @@ export async function GET(req: NextRequest) {
       fechaInicio = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
     }
 
-    // Get sales from ventas_fudo table
+    // Get sales from ventas table
     const { data: ventas, error } = await supabase
-      .from('ventas_fudo')
+      .from('ventas')
       .select('fecha_venta, monto_total')
       .eq('negocio_id', negocioId)
       .gte('fecha_venta', fechaInicio)
