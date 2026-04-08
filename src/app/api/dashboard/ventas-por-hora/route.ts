@@ -24,10 +24,10 @@ export async function GET(req: NextRequest) {
     // Get sales from ventas table
     const { data: ventas, error } = await supabase
       .from('ventas')
-      .select('fecha_venta, monto_total')
+      .select('fecha_hora, monto_total')
       .eq('negocio_id', negocioId)
-      .gte('fecha_venta', fechaInicio)
-      .lte('fecha_venta', hoy);
+      .gte('fecha_hora', `${fechaInicio}T00:00:00`)
+      .lte('fecha_hora', `${hoy}T23:59:59`);
 
     if (error) throw error;
 
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     // Aggregate sales by hour
     if (ventas && ventas.length > 0) {
       ventas.forEach((venta: any) => {
-        const fecha = new Date(venta.fecha_venta);
+        const fecha = new Date(venta.fecha_hora);
         const hora = String(fecha.getHours()).padStart(2, '0') + ':00';
         ventasPorHora[hora] = (ventasPorHora[hora] || 0) + (venta.monto_total || 0);
       });
