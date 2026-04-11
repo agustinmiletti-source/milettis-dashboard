@@ -36,8 +36,12 @@ export async function GET(req: NextRequest) {
     }));
 
     let filteredMeses = meses;
-    if (periodo === 'mes') filteredMeses = meses.slice(-1);
-    else if (periodo === 'trimestre') filteredMeses = meses.slice(-3);
+    if (periodo === 'mes') {
+      // Get current month (YYYY-MM)
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      filteredMeses = meses.filter(m => m.mes === currentMonth);
+    } else if (periodo === 'trimestre') filteredMeses = meses.slice(-3);
     else if (periodo === 'semestre') filteredMeses = meses.slice(-6);
     else if (periodo === 'anio') filteredMeses = meses.slice(-12);
 
