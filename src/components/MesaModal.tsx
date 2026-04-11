@@ -40,7 +40,13 @@ interface MesaModalProps {
 }
 
 export function MesaModal({ mesa, onClose }: MesaModalProps) {
-  const [items, setItems] = useState<Item[]>(mesa.items || []);
+  // Ensure all items have IDs (for React rendering)
+  const itemsWithIds = (mesa.items || []).map((item, idx) => ({
+    ...item,
+    id: item.id || `item-${idx}-${Date.now()}`,
+  }));
+
+  const [items, setItems] = useState<Item[]>(itemsWithIds);
   const [showSelector, setShowSelector] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
