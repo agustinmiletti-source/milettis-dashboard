@@ -179,8 +179,8 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
                           <label className="text-xs text-slate-500">Precio:</label>
                           <input
                             type="number"
-                            value={item.precio_unitario}
-                            onChange={(e) => updateItem(idx, 'precio_unitario', parseInt(e.target.value) || 0)}
+                            value={item.precio_unitario || ''}
+                            onChange={(e) => updateItem(idx, 'precio_unitario', e.target.value === '' ? 0 : parseInt(e.target.value) || 0)}
                             min="0"
                             className="w-24 px-2 py-1 border border-slate-300 rounded-md text-sm text-slate-700"
                             placeholder="Precio"
