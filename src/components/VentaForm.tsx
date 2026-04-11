@@ -171,11 +171,21 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
               <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
                 {items.map((item, idx) => (
                   <div key={idx} className="bg-slate-50 p-3 rounded-md border border-slate-200 space-y-2">
-                    {/* Nombre y precio */}
+                    {/* Nombre y precio editable */}
                     <div className="flex gap-2 items-start justify-between">
                       <div className="flex-1">
                         <p className="text-sm font-medium text-slate-900">{item.nombre}</p>
-                        <p className="text-xs text-slate-500">${item.precio_unitario}</p>
+                        <div className="flex gap-2 items-center mt-1">
+                          <label className="text-xs text-slate-500">Precio:</label>
+                          <input
+                            type="number"
+                            value={item.precio_unitario}
+                            onChange={(e) => updateItem(idx, 'precio_unitario', parseInt(e.target.value) || 0)}
+                            min="0"
+                            className="w-24 px-2 py-1 border border-slate-300 rounded-md text-sm text-slate-700"
+                            placeholder="Precio"
+                          />
+                        </div>
                       </div>
                       <button
                         onClick={() => removeItem(idx)}
