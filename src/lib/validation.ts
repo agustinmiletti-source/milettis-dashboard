@@ -29,14 +29,6 @@ export const RecetaSchema = z.object({
     cantidad: z.number().min(0.01, "Cantidad debe ser mayor a 0"),
   })).optional().default([]),
 }).superRefine((data, ctx) => {
-  if (data.tipo === 'simple' && (!data.ingredientes || data.ingredientes.length === 0)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['ingredientes'],
-      message: 'Agrega al menos un ingrediente'
-    });
-  }
-
   if (data.tipo === 'compuesta') {
     const tieneComponentes = data.composiciones && data.composiciones.length > 0;
     const tieneIngredientes = data.ingredientes && data.ingredientes.length > 0;

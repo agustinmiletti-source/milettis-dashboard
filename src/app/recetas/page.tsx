@@ -61,7 +61,7 @@ export default function RecetasPage() {
   function startAdd() {
     setAdding(true); setEditing(null);
     setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
-    setFormIngs([{ insumo_id: 0, cantidad: 0, unidad: 'g' }]);
+    setFormIngs([]);
     setFormComps([]);
     setCostoPrevio(null);
   }
