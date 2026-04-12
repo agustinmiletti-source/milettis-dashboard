@@ -43,7 +43,7 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [fecha_venta, setFechaVenta] = useState(venta?.fecha_venta || getCurrentDate());
   const [items, setItems] = useState<VentaItem[]>(venta?.items || []);
-  const [metodo_pago, setMetodoPago] = useState<'efectivo' | 'tarjeta' | 'transferencia' | undefined>(
+  const [metodo_pago, setMetodoPago] = useState<'Efectivo' | 'Transferencia' | 'QR' | 'Tarjeta de Debito' | 'Tarjeta de Credito' | undefined>(
     (venta?.metodo_pago as any) || undefined
   );
   const [notas, setNotas] = useState(venta?.notas || '');
@@ -263,14 +263,16 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
               className="w-full px-3 py-2 border border-slate-300 rounded-md"
             >
               <option value="">-- No especificado --</option>
-              <option value="efectivo">💵 Efectivo</option>
-              <option value="tarjeta">💳 Tarjeta</option>
-              <option value="transferencia">📱 Transferencia</option>
+              <option value="Efectivo">💵 Efectivo</option>
+              <option value="Transferencia">📱 Transferencia</option>
+              <option value="QR">📲 QR</option>
+              <option value="Tarjeta de Debito">💳 Tarjeta de Débito</option>
+              <option value="Tarjeta de Credito">💳 Tarjeta de Crédito</option>
             </select>
           </div>
 
           {/* Cálculo de Vuelto - Solo si es Efectivo */}
-          {metodo_pago === 'efectivo' && (
+          {metodo_pago === 'Efectivo' && (
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-4">
               <h3 className="font-semibold text-blue-900">💵 Cálculo de Vuelto</h3>
 

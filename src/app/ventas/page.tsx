@@ -52,8 +52,10 @@ export default function VentasPage() {
   const [filtro, setFiltro] = useState<'hoy' | 'semana' | 'mes' | 'rango'>('hoy');
   const [fechaInicio, setFechaInicio] = useState(getCurrentDate());
   const [fechaFin, setFechaFin] = useState(getCurrentDate());
+  const [metodoPago, setMetodoPago] = useState<string | null>(null);
   const [ventas, setVentas] = useState<Venta[]>([]);
   const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [ventasPorMetodo, setVentasPorMetodo] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Venta | null>(null);
@@ -72,10 +74,24 @@ export default function VentasPage() {
         params.append('filtro', filtro);
       }
 
+      if (metodoPago) {
+        params.append('metodo_pago', metodoPago);
+      }
+
       const res = await fetch(`/api/ventas?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
-        setVentas(data.ventas || []);
+        const allVentas = data.ventas || [];
+
+        // Calculate summary by payment method
+        const porMetodo: Record<string, number> = {};
+        allVentas.forEach((v: Venta) => {
+          const metodo = v.metodo_pago || 'Sin especificar';
+          porMetodo[metodo] = (porMetodo[metodo] || 0) + v.monto_total;
+        });
+
+        setVentasPorMetodo(porMetodo);
+        setVentas(allVentas);
         setResumen(data.resumen || null);
       }
     } catch (error) {
@@ -83,7 +99,7 @@ export default function VentasPage() {
     } finally {
       setLoading(false);
     }
-  }, [filtro, fechaInicio, fechaFin]);
+  }, [filtro, fechaInicio, fechaFin, metodoPago]);
 
   useEffect(() => {
     loadVentas();
@@ -241,6 +257,54 @@ export default function VentasPage() {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Filtro de Método de Pago y Resumen */}
+      <div className="space-y-4">
+        <div className="flex gap-2 flex-wrap">
+          <button
+            onClick={() => setMetodoPago(null)}
+            className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+              metodoPago === null
+                ? 'bg-blue-500 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            Todos
+          </button>
+          {['Efectivo', 'Transferencia', 'QR', 'Tarjeta de Debito', 'Tarjeta de Credito'].map((metodo) => (
+            <button
+              key={metodo}
+              onClick={() => setMetodoPago(metodo)}
+              className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                metodoPago === metodo
+                  ? 'bg-blue-500 text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              {metodo}
+            </button>
+          ))}
+        </div>
+
+        {/* Desglose por Método de Pago */}
+        {Object.keys(ventasPorMetodo).length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+            {Object.entries(ventasPorMetodo)
+              .sort(([, a], [, b]) => b - a)
+              .map(([metodo, total]) => (
+                <div
+                  key={metodo}
+                  className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200"
+                >
+                  <p className="text-xs font-medium text-blue-600 mb-1">{metodo}</p>
+                  <p className="text-xl font-bold text-blue-900">
+                    ${total.toLocaleString('es-AR')}
+                  </p>
+                </div>
+              ))}
+          </div>
+        )}
       </div>
 
       {/* Tabla de Ventas */}

@@ -49,6 +49,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
 
     const filtro = searchParams.get('filtro') || 'hoy';
+    const metodoPago = searchParams.get('metodo_pago');
     const hoy = getCurrentDate();
     let fechaInicio = searchParams.get('fecha_inicio');
     let fechaFin = searchParams.get('fecha_fin');
@@ -66,13 +67,19 @@ export async function GET(req: NextRequest) {
     }
 
     // Fetch sales
-    const { data: ventas, error } = await supabase
+    let query = supabase
       .from('ventas')
       .select('*')
       .eq('negocio_id', negocioId)
       .gte('fecha_venta', fechaInicio || hoy)
-      .lte('fecha_venta', fechaFin || hoy)
-      .order('fecha_hora', { ascending: false });
+      .lte('fecha_venta', fechaFin || hoy);
+
+    // Add filter by payment method if provided
+    if (metodoPago) {
+      query = query.eq('metodo_pago', metodoPago);
+    }
+
+    const { data: ventas, error } = await query.order('fecha_hora', { ascending: false });
 
     if (error) {
       throw new Error(`Failed to fetch sales: ${error.message}`);
