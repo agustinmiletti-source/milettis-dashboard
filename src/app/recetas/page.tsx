@@ -399,164 +399,355 @@ export default function RecetasPage() {
           tips={['Define ingredientes, presentación y costos de envase', 'Calcula automáticamente el margen de ganancia', 'Incluye gastos fijos distribuidos por unidad']}
         />
       ) : (
-        <div className="space-y-4">
-          {recetas.map(r => {
-          const isExpanded = expanded === r.id;
-          const margenColor = r.margen === null ? 'text-gray-400' : r.margen >= 0.6 ? 'text-green-600' : r.margen >= 0.4 ? 'text-amber-600' : 'text-red-600';
-          const estado = r.margen === null ? '⚪ Sin precio' : r.margen >= 0.6 ? '🟢 Excelente' : r.margen >= 0.4 ? '🟡 Aceptable' : '🔴 Revisar';
-          return (
-            <div key={r.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-              <div className="px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50" onClick={() => setExpanded(isExpanded ? null : r.id)}>
-                <div className="flex items-center gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
-                      {r.tipo === 'compuesta' && r.composiciones && (
-                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
-                          {r.composiciones.map(c => `${c.cantidad}x ${c.receta_nombre}`).join(', ')}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex gap-4 text-xs text-gray-500 mt-0.5">
-                      <span>Costo: {fmt(r.costo_por_unidad)}</span>
-                      <span>Venta: {r.precio_venta ? fmt(r.precio_venta) : '-'}</span>
-                      <span className={margenColor}>Margen: {r.margen !== null ? `${(r.margen * 100).toFixed(1)}%` : '-'}</span>
-                    </div>
-                  </div>
+        <div className="space-y-6">
+          {/* Group recipes by category */}
+          {categorias.map(cat => {
+            const recetasEnCategoria = recetas.filter((r: any) => r.categoria_id === cat.id);
+            if (recetasEnCategoria.length === 0) return null;
+
+            return (
+              <div key={cat.id} className="space-y-3">
+                <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-lg border border-gray-200">
+                  <span className="text-xl">{cat.emoji}</span>
+                  <h2 className="text-lg font-semibold text-gray-900">{cat.nombre}</h2>
+                  <span className="text-xs text-gray-500 ml-auto">({recetasEnCategoria.length})</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs">{estado}</span>
-                  <div className="flex gap-1">
-                    <button onClick={e => { e.stopPropagation(); startEdit(r); }} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
-                    <button onClick={e => { e.stopPropagation(); setDeleteConfirm(r.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
-                  </div>
-                  {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+
+                <div className="space-y-3 ml-2">
+                  {recetasEnCategoria.map(r => {
+                    const isExpanded = expanded === r.id;
+                    const margenColor = r.margen === null ? 'text-gray-400' : r.margen >= 0.6 ? 'text-green-600' : r.margen >= 0.4 ? 'text-amber-600' : 'text-red-600';
+                    const estado = r.margen === null ? '⚪ Sin precio' : r.margen >= 0.6 ? '🟢 Excelente' : r.margen >= 0.4 ? '🟡 Aceptable' : '🔴 Revisar';
+
+                    return (
+                      <div key={r.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                        <div className="px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50" onClick={() => setExpanded(isExpanded ? null : r.id)}>
+                          <div className="flex items-center gap-4 flex-1">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
+                                {r.tipo === 'compuesta' && r.composiciones && (
+                                  <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                                    {r.composiciones.map(c => `${c.cantidad}x ${c.receta_nombre}`).join(', ')}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex gap-4 text-xs text-gray-500 mt-0.5">
+                                <span>Costo: {fmt(r.costo_por_unidad)}</span>
+                                <span>Venta: {r.precio_venta ? fmt(r.precio_venta) : '-'}</span>
+                                <span className={margenColor}>Margen: {r.margen !== null ? `${(r.margen * 100).toFixed(1)}%` : '-'}</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs whitespace-nowrap">{estado}</span>
+                            <div className="flex gap-1">
+                              <button onClick={e => { e.stopPropagation(); startEdit(r); }} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
+                              <button onClick={e => { e.stopPropagation(); setDeleteConfirm(r.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                            </div>
+                            {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+                          </div>
+                        </div>
+
+                        {isExpanded && (() => {
+                          const costoFijo = gastos?.costoPorUnidad || 0;
+                          const costoRealTotal = r.costo_por_unidad + costoFijo;
+                          const gananciaReal = r.precio_venta ? r.precio_venta - costoRealTotal : null;
+                          const margenReal = r.precio_venta ? (r.precio_venta - costoRealTotal) / r.precio_venta : null;
+                          return (
+                          <div className="border-t border-gray-100 p-4">
+                            {/* Show composition breakdown if composed recipe */}
+                            {r.tipo === 'compuesta' && r.composiciones && r.composiciones.length > 0 && (
+                              <>
+                                <ResponsiveTable>
+                                  <table className="w-full text-sm mb-4">
+                                    <thead>
+                                      <tr className="text-xs text-gray-500 border-b border-gray-100">
+                                        <th className="text-left pb-1.5 font-medium whitespace-nowrap">Componente</th>
+                                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Unit.</th>
+                                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Total</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {r.composiciones.map((comp, idx) => (
+                                        <tr key={idx} className="border-b border-gray-50">
+                                          <td className="py-1.5 whitespace-nowrap">{comp.receta_nombre}</td>
+                                          <td className="py-1.5 text-right whitespace-nowrap">{comp.cantidad}</td>
+                                          <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(comp.costo_unitario)}</td>
+                                          <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(comp.cantidad * comp.costo_unitario)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </ResponsiveTable>
+
+                                <div className="bg-blue-50 rounded-lg p-3 mb-4">
+                                  <div className="text-xs text-blue-600 font-medium">Costo Componentes</div>
+                                  <div className="text-lg font-bold text-blue-700">{fmt(r.composiciones.reduce((sum: number, c: any) => sum + (c.cantidad * c.costo_unitario), 0))}</div>
+                                </div>
+                              </>
+                            )}
+
+                            {/* Show ingredients for simple recipes and for composed recipes */}
+                            {r.ingredientes.length > 0 && (
+                              <>
+                                {r.tipo !== 'compuesta' && (
+                                  <div className="mb-4">
+                                    <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes</h4>
+                                  </div>
+                                )}
+                                {r.tipo === 'compuesta' && (
+                                  <div className="mb-4">
+                                    <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes sueltos</h4>
+                                  </div>
+                                )}
+                                <ResponsiveTable>
+                                  <table className="w-full text-sm mb-4">
+                                    <thead>
+                                      <tr className="text-xs text-gray-500 border-b border-gray-100">
+                                        <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
+                                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                                        <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
+                                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
+                                        <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {r.ingredientes.map(ing => (
+                                        <tr key={ing.id} className="border-b border-gray-50">
+                                          <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
+                                          <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
+                                          <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
+                                          <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
+                                          <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </ResponsiveTable>
+                              </>
+                            )}
+
+                            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                              <div className="bg-amber-50 rounded-lg p-3">
+                                <div className="text-xs text-amber-600 font-medium">Costo Ingredientes</div>
+                                <div className="text-lg font-bold text-amber-700">{fmt(r.costo_ingredientes)}</div>
+                              </div>
+                              <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="text-xs text-gray-500 font-medium">Envase + Otros</div>
+                                <div className="text-lg font-bold">{fmt(r.costo_envase + r.otros_costos)}</div>
+                              </div>
+                              <div className="bg-purple-50 rounded-lg p-3">
+                                <div className="text-xs text-purple-600 font-medium">Gastos Fijos/u</div>
+                                <div className="text-lg font-bold text-purple-700">{costoFijo > 0 ? fmt(costoFijo) : '—'}</div>
+                              </div>
+                              <div className="bg-blue-50 rounded-lg p-3">
+                                <div className="text-xs text-blue-600 font-medium">Costo Real Total</div>
+                                <div className="text-lg font-bold text-blue-700">{fmt(costoFijo > 0 ? costoRealTotal : r.costo_por_unidad)}</div>
+                              </div>
+                              <div className={`rounded-lg p-3 ${(gananciaReal || 0) >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
+                                <div className={`text-xs font-medium ${(gananciaReal || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>Ganancia Real</div>
+                                <div className={`text-lg font-bold ${(gananciaReal || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                                  {gananciaReal !== null ? fmt(gananciaReal) : '-'}
+                                  {margenReal !== null && <span className="text-xs ml-1">({(margenReal * 100).toFixed(1)}%)</span>}
+                                </div>
+                              </div>
+                            </div>
+
+                            {r.unidades_rinde > 1 && (
+                              <div className="mt-3 bg-gray-50 rounded-lg p-3 text-sm">
+                                <span className="text-gray-500">Rinde {r.unidades_rinde} unidades</span> — <span className="font-medium">Costo por unidad: {fmt(r.costo_por_unidad)}</span>
+                              </div>
+                            )}
+
+                            {costoFijo > 0 && (
+                              <div className="mt-2 bg-purple-50 border border-purple-100 rounded-lg p-3 text-xs text-purple-700">
+                                💡 El costo real incluye {fmt(costoFijo)} de gastos fijos por unidad (total gastos mes ÷ unidades producidas)
+                              </div>
+                            )}
+                          </div>
+                          );
+                        })()}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-
-              {isExpanded && (() => {
-                const costoFijo = gastos?.costoPorUnidad || 0;
-                const costoRealTotal = r.costo_por_unidad + costoFijo;
-                const gananciaReal = r.precio_venta ? r.precio_venta - costoRealTotal : null;
-                const margenReal = r.precio_venta ? (r.precio_venta - costoRealTotal) / r.precio_venta : null;
-                return (
-                <div className="border-t border-gray-100 p-4">
-                  {/* Show composition breakdown if composed recipe */}
-                  {r.tipo === 'compuesta' && r.composiciones && r.composiciones.length > 0 && (
-                    <>
-                      <ResponsiveTable>
-                        <table className="w-full text-sm mb-4">
-                          <thead>
-                            <tr className="text-xs text-gray-500 border-b border-gray-100">
-                              <th className="text-left pb-1.5 font-medium whitespace-nowrap">Componente</th>
-                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
-                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Unit.</th>
-                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Total</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {r.composiciones.map((comp, idx) => (
-                              <tr key={idx} className="border-b border-gray-50">
-                                <td className="py-1.5 whitespace-nowrap">{comp.receta_nombre}</td>
-                                <td className="py-1.5 text-right whitespace-nowrap">{comp.cantidad}</td>
-                                <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(comp.costo_unitario)}</td>
-                                <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(comp.cantidad * comp.costo_unitario)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </ResponsiveTable>
-
-                      <div className="bg-blue-50 rounded-lg p-3 mb-4">
-                        <div className="text-xs text-blue-600 font-medium">Costo Componentes</div>
-                        <div className="text-lg font-bold text-blue-700">{fmt(r.composiciones.reduce((sum: number, c: any) => sum + (c.cantidad * c.costo_unitario), 0))}</div>
-                      </div>
-                    </>
-                  )}
-
-                  {/* Show ingredients for simple recipes and for composed recipes */}
-                  {r.ingredientes.length > 0 && (
-                    <>
-                      {r.tipo !== 'compuesta' && (
-                        <div className="mb-4">
-                          <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes</h4>
-                        </div>
-                      )}
-                      {r.tipo === 'compuesta' && (
-                        <div className="mb-4">
-                          <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes sueltos</h4>
-                        </div>
-                      )}
-                      <ResponsiveTable>
-                        <table className="w-full text-sm mb-4">
-                          <thead>
-                            <tr className="text-xs text-gray-500 border-b border-gray-100">
-                              <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
-                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
-                              <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
-                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
-                              <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {r.ingredientes.map(ing => (
-                              <tr key={ing.id} className="border-b border-gray-50">
-                                <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
-                                <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
-                                <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
-                                <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
-                                <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </ResponsiveTable>
-                    </>
-                  )}
-
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                    <div className="bg-amber-50 rounded-lg p-3">
-                      <div className="text-xs text-amber-600 font-medium">Costo Ingredientes</div>
-                      <div className="text-lg font-bold text-amber-700">{fmt(r.costo_ingredientes)}</div>
-                    </div>
-                    <div className="bg-gray-50 rounded-lg p-3">
-                      <div className="text-xs text-gray-500 font-medium">Envase + Otros</div>
-                      <div className="text-lg font-bold">{fmt(r.costo_envase + r.otros_costos)}</div>
-                    </div>
-                    <div className="bg-purple-50 rounded-lg p-3">
-                      <div className="text-xs text-purple-600 font-medium">Gastos Fijos/u</div>
-                      <div className="text-lg font-bold text-purple-700">{costoFijo > 0 ? fmt(costoFijo) : '—'}</div>
-                    </div>
-                    <div className="bg-blue-50 rounded-lg p-3">
-                      <div className="text-xs text-blue-600 font-medium">Costo Real Total</div>
-                      <div className="text-lg font-bold text-blue-700">{fmt(costoFijo > 0 ? costoRealTotal : r.costo_por_unidad)}</div>
-                    </div>
-                    <div className={`rounded-lg p-3 ${(gananciaReal || 0) >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
-                      <div className={`text-xs font-medium ${(gananciaReal || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>Ganancia Real</div>
-                      <div className={`text-lg font-bold ${(gananciaReal || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
-                        {gananciaReal !== null ? fmt(gananciaReal) : '-'}
-                        {margenReal !== null && <span className="text-xs ml-1">({(margenReal * 100).toFixed(1)}%)</span>}
-                      </div>
-                    </div>
-                  </div>
-
-                  {r.unidades_rinde > 1 && (
-                    <div className="mt-3 bg-gray-50 rounded-lg p-3 text-sm">
-                      <span className="text-gray-500">Rinde {r.unidades_rinde} unidades</span> — <span className="font-medium">Costo por unidad: {fmt(r.costo_por_unidad)}</span>
-                    </div>
-                  )}
-
-                  {costoFijo > 0 && (
-                    <div className="mt-2 bg-purple-50 border border-purple-100 rounded-lg p-3 text-xs text-purple-700">
-                      💡 El costo real incluye {fmt(costoFijo)} de gastos fijos por unidad (total gastos mes ÷ unidades producidas)
-                    </div>
-                  )}
-                </div>
-                );
-              })()}
-            </div>
-          );
+            );
           })}
+
+          {/* Recipes without category */}
+          {recetas.filter((r: any) => !r.categoria_id).length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 rounded-lg border border-gray-200">
+                <span className="text-xl">📋</span>
+                <h2 className="text-lg font-semibold text-gray-900">Sin categoría</h2>
+                <span className="text-xs text-gray-500 ml-auto">({recetas.filter((r: any) => !r.categoria_id).length})</span>
+              </div>
+
+              <div className="space-y-3 ml-2">
+                {recetas.filter((r: any) => !r.categoria_id).map(r => {
+                  const isExpanded = expanded === r.id;
+                  const margenColor = r.margen === null ? 'text-gray-400' : r.margen >= 0.6 ? 'text-green-600' : r.margen >= 0.4 ? 'text-amber-600' : 'text-red-600';
+                  const estado = r.margen === null ? '⚪ Sin precio' : r.margen >= 0.6 ? '🟢 Excelente' : r.margen >= 0.4 ? '🟡 Aceptable' : '🔴 Revisar';
+
+                  return (
+                    <div key={r.id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                      <div className="px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50" onClick={() => setExpanded(isExpanded ? null : r.id)}>
+                        <div className="flex items-center gap-4 flex-1">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
+                              {r.tipo === 'compuesta' && r.composiciones && (
+                                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                                  {r.composiciones.map(c => `${c.cantidad}x ${c.receta_nombre}`).join(', ')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex gap-4 text-xs text-gray-500 mt-0.5">
+                              <span>Costo: {fmt(r.costo_por_unidad)}</span>
+                              <span>Venta: {r.precio_venta ? fmt(r.precio_venta) : '-'}</span>
+                              <span className={margenColor}>Margen: {r.margen !== null ? `${(r.margen * 100).toFixed(1)}%` : '-'}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs whitespace-nowrap">{estado}</span>
+                          <div className="flex gap-1">
+                            <button onClick={e => { e.stopPropagation(); startEdit(r); }} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
+                            <button onClick={e => { e.stopPropagation(); setDeleteConfirm(r.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
+                          </div>
+                          {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+                        </div>
+                      </div>
+
+                      {isExpanded && (() => {
+                        const costoFijo = gastos?.costoPorUnidad || 0;
+                        const costoRealTotal = r.costo_por_unidad + costoFijo;
+                        const gananciaReal = r.precio_venta ? r.precio_venta - costoRealTotal : null;
+                        const margenReal = r.precio_venta ? (r.precio_venta - costoRealTotal) / r.precio_venta : null;
+                        return (
+                        <div className="border-t border-gray-100 p-4">
+                          {/* Show composition breakdown if composed recipe */}
+                          {r.tipo === 'compuesta' && r.composiciones && r.composiciones.length > 0 && (
+                            <>
+                              <ResponsiveTable>
+                                <table className="w-full text-sm mb-4">
+                                  <thead>
+                                    <tr className="text-xs text-gray-500 border-b border-gray-100">
+                                      <th className="text-left pb-1.5 font-medium whitespace-nowrap">Componente</th>
+                                      <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                                      <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Unit.</th>
+                                      <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo Total</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {r.composiciones.map((comp, idx) => (
+                                      <tr key={idx} className="border-b border-gray-50">
+                                        <td className="py-1.5 whitespace-nowrap">{comp.receta_nombre}</td>
+                                        <td className="py-1.5 text-right whitespace-nowrap">{comp.cantidad}</td>
+                                        <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(comp.costo_unitario)}</td>
+                                        <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(comp.cantidad * comp.costo_unitario)}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </ResponsiveTable>
+
+                              <div className="bg-blue-50 rounded-lg p-3 mb-4">
+                                <div className="text-xs text-blue-600 font-medium">Costo Componentes</div>
+                                <div className="text-lg font-bold text-blue-700">{fmt(r.composiciones.reduce((sum: number, c: any) => sum + (c.cantidad * c.costo_unitario), 0))}</div>
+                              </div>
+                            </>
+                          )}
+
+                          {/* Show ingredients for simple recipes and for composed recipes */}
+                          {r.ingredientes.length > 0 && (
+                            <>
+                              {r.tipo !== 'compuesta' && (
+                                <div className="mb-4">
+                                  <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes</h4>
+                                </div>
+                              )}
+                              {r.tipo === 'compuesta' && (
+                                <div className="mb-4">
+                                  <h4 className="text-xs font-semibold text-gray-600 mb-2">Ingredientes sueltos</h4>
+                                </div>
+                              )}
+                              <ResponsiveTable>
+                                <table className="w-full text-sm mb-4">
+                                  <thead>
+                                    <tr className="text-xs text-gray-500 border-b border-gray-100">
+                                      <th className="text-left pb-1.5 font-medium whitespace-nowrap">Ingrediente</th>
+                                      <th className="text-right pb-1.5 font-medium whitespace-nowrap">Cantidad</th>
+                                      <th className="text-center pb-1.5 font-medium whitespace-nowrap">Unidad</th>
+                                      <th className="text-right pb-1.5 font-medium whitespace-nowrap">Precio Unit.</th>
+                                      <th className="text-right pb-1.5 font-medium whitespace-nowrap">Costo</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {r.ingredientes.map(ing => (
+                                      <tr key={ing.id} className="border-b border-gray-50">
+                                        <td className="py-1.5 whitespace-nowrap">{ing.insumo_nombre}</td>
+                                        <td className="py-1.5 text-right whitespace-nowrap">{ing.cantidad}</td>
+                                        <td className="py-1.5 text-center text-gray-500 whitespace-nowrap">{ing.unidad}</td>
+                                        <td className="py-1.5 text-right text-gray-500 whitespace-nowrap">{fmtDec(ing.precio_unitario)}</td>
+                                        <td className="py-1.5 text-right font-medium whitespace-nowrap">{fmtDec(ing.costo)}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </ResponsiveTable>
+                            </>
+                          )}
+
+                          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                            <div className="bg-amber-50 rounded-lg p-3">
+                              <div className="text-xs text-amber-600 font-medium">Costo Ingredientes</div>
+                              <div className="text-lg font-bold text-amber-700">{fmt(r.costo_ingredientes)}</div>
+                            </div>
+                            <div className="bg-gray-50 rounded-lg p-3">
+                              <div className="text-xs text-gray-500 font-medium">Envase + Otros</div>
+                              <div className="text-lg font-bold">{fmt(r.costo_envase + r.otros_costos)}</div>
+                            </div>
+                            <div className="bg-purple-50 rounded-lg p-3">
+                              <div className="text-xs text-purple-600 font-medium">Gastos Fijos/u</div>
+                              <div className="text-lg font-bold text-purple-700">{costoFijo > 0 ? fmt(costoFijo) : '—'}</div>
+                            </div>
+                            <div className="bg-blue-50 rounded-lg p-3">
+                              <div className="text-xs text-blue-600 font-medium">Costo Real Total</div>
+                              <div className="text-lg font-bold text-blue-700">{fmt(costoFijo > 0 ? costoRealTotal : r.costo_por_unidad)}</div>
+                            </div>
+                            <div className={`rounded-lg p-3 ${(gananciaReal || 0) >= 0 ? 'bg-green-50' : 'bg-red-50'}`}>
+                              <div className={`text-xs font-medium ${(gananciaReal || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>Ganancia Real</div>
+                              <div className={`text-lg font-bold ${(gananciaReal || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                                {gananciaReal !== null ? fmt(gananciaReal) : '-'}
+                                {margenReal !== null && <span className="text-xs ml-1">({(margenReal * 100).toFixed(1)}%)</span>}
+                              </div>
+                            </div>
+                          </div>
+
+                          {r.unidades_rinde > 1 && (
+                            <div className="mt-3 bg-gray-50 rounded-lg p-3 text-sm">
+                              <span className="text-gray-500">Rinde {r.unidades_rinde} unidades</span> — <span className="font-medium">Costo por unidad: {fmt(r.costo_por_unidad)}</span>
+                            </div>
+                          )}
+
+                          {costoFijo > 0 && (
+                            <div className="mt-2 bg-purple-50 border border-purple-100 rounded-lg p-3 text-xs text-purple-700">
+                              💡 El costo real incluye {fmt(costoFijo)} de gastos fijos por unidad (total gastos mes ÷ unidades producidas)
+                            </div>
+                          )}
+                        </div>
+                        );
+                      })()}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
