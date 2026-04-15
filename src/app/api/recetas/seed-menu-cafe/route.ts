@@ -26,58 +26,46 @@ const MENU_ITEMS = [
 
 export async function POST(req: NextRequest) {
   try {
-    // Create Supabase client with service role key for seeding
+    // Create Supabase client - uses service role key or anon key
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
-    if (!serviceRoleKey) {
-      // Fallback: try to get from auth cookie if service key not available
-      const supabase = createClient(
-        supabaseUrl,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
-        {
-          auth: {
-            persistSession: false,
-          },
-        }
-      );
-
-      // Get auth from request
-      const authHeader = req.headers.get('authorization');
-      if (!authHeader?.startsWith('Bearer ')) {
-        return NextResponse.json({ error: 'Autenticación requerida' }, { status: 401 });
-      }
-
-      // This would require proper token handling
-      return NextResponse.json({ error: 'Servicio de seeding no disponible' }, { status: 500 });
-    }
-
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: {
-        persistSession: false,
-      },
+    const supabase = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false },
     });
 
-    // Get the first negocio (or use from query param if provided)
+    // Get negocio_id from query param or get the first one
     const negocioIdParam = req.nextUrl.searchParams.get('negocio_id');
     let negocioId: number;
 
     if (negocioIdParam) {
       negocioId = parseInt(negocioIdParam);
     } else {
-      const { data: negocios, error: negError } = await supabase
+      // This will fail if user isn't logged in, but that's fine for testing
+      // In production, pass negocio_id as query param
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        return NextResponse.json(
+          { error: 'Usuario no autenticado. Usa ?negocio_id=ID para especificar el negocio.' },
+          { status: 401 }
+        );
+      }
+
+      // Get negocio from user
+      const { data: negocio } = await supabase
         .from('negocios')
         .select('id')
+        .eq('user_id', user.id)
         .limit(1)
         .single();
 
-      if (negError || !negocios) {
+      if (!negocio) {
         return NextResponse.json(
-          { error: 'No se encontró negocio', details: negError?.message },
+          { error: 'No se encontró negocio para este usuario' },
           { status: 404 }
         );
       }
-      negocioId = negocios.id;
+      negocioId = negocio.id;
     }
 
     // 1. Ensure categories exist
