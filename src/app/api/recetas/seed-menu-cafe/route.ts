@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { requireAuth } from '@/lib/auth';
 
 const MENU_ITEMS = [
   // CAFÉ
@@ -26,47 +26,8 @@ const MENU_ITEMS = [
 
 export async function POST(req: NextRequest) {
   try {
-    // Create Supabase client - uses service role key or anon key
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const supabase = createClient(supabaseUrl, anonKey, {
-      auth: { persistSession: false },
-    });
-
-    // Get negocio_id from query param or get the first one
-    const negocioIdParam = req.nextUrl.searchParams.get('negocio_id');
-    let negocioId: number;
-
-    if (negocioIdParam) {
-      negocioId = parseInt(negocioIdParam);
-    } else {
-      // This will fail if user isn't logged in, but that's fine for testing
-      // In production, pass negocio_id as query param
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        return NextResponse.json(
-          { error: 'Usuario no autenticado. Usa ?negocio_id=ID para especificar el negocio.' },
-          { status: 401 }
-        );
-      }
-
-      // Get negocio from user
-      const { data: negocio } = await supabase
-        .from('negocios')
-        .select('id')
-        .eq('user_id', user.id)
-        .limit(1)
-        .single();
-
-      if (!negocio) {
-        return NextResponse.json(
-          { error: 'No se encontró negocio para este usuario' },
-          { status: 404 }
-        );
-      }
-      negocioId = negocio.id;
-    }
+    // Usar requireAuth para obtener la sesión autenticada del usuario
+    const { supabase, negocioId } = await requireAuth();
 
     // 1. Ensure categories exist
     const categoriasNecesarias = ['☕ Café', '🧊 Bebidas Frías', '🥐 Desayunos y Meriendas'];
