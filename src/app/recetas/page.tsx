@@ -47,7 +47,26 @@ export default function RecetasPage() {
   const [formComps, setFormComps] = useState<{ receta_id: number; cantidad: number }[]>([]);
   const [costoPrevio, setCostoPrevio] = useState<any>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+  const [loadingMenu, setLoadingMenu] = useState(false);
   const { errors, validate } = useFormValidation(RecetaSchema);
+
+  const loadMenuCafe = useCallback(async () => {
+    setLoadingMenu(true);
+    try {
+      const res = await fetch('/api/recetas/seed-menu-cafe', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(`✅ ${data.insertadas} recetas del Menú Café creadas`);
+        load();
+      } else {
+        toast.error(data.error || 'Error al cargar el menú');
+      }
+    } catch (err) {
+      toast.error('Error al cargar el menú café');
+    } finally {
+      setLoadingMenu(false);
+    }
+  }, []);
 
   const load = useCallback(() => {
     fetch('/api/recetas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setRecetas).catch(() => {});
@@ -162,9 +181,14 @@ export default function RecetasPage() {
           <h1 className="text-2xl font-bold text-gray-900">Recetas y Costos</h1>
           <p className="text-gray-500 text-sm">{recetas.length} recetas cargadas</p>
         </div>
-        <button onClick={startAdd} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 text-sm font-medium">
-          <Plus size={16} /> Nueva Receta
-        </button>
+        <div className="flex gap-2">
+          <button onClick={loadMenuCafe} disabled={loadingMenu} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+            {loadingMenu ? '⏳ Cargando...' : '🍰 Cargar Menú Café'}
+          </button>
+          <button onClick={startAdd} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 text-sm font-medium">
+            <Plus size={16} /> Nueva Receta
+          </button>
+        </div>
       </div>
 
       {/* Delete confirmation dialog */}
