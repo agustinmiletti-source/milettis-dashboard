@@ -17,6 +17,8 @@ interface GastoCategoria {
   gasto_id: number | null;
   monto: number;
   notas: string;
+  hasMultiple?: boolean;
+  gastoCount?: number;
 }
 
 interface Resumen {
@@ -351,31 +353,47 @@ export default function GastosPage() {
                   const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
                   const isEdited = editedRows.has(cat.id);
                   const isMercaderia = cat.nombre.toLowerCase().includes('mercadería') || cat.nombre.toLowerCase().includes('mercaderia');
+                  const hasMultipleGastos = cat.hasMultiple || false;
                   return (
                     <tr
                       key={`cat-${cat.id}`}
-                      className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-amber-50' : ''} ${isMercaderia ? 'cursor-pointer hover:bg-orange-50' : ''}`}
+                      className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-amber-50' : ''} ${isMercaderia ? 'cursor-pointer hover:bg-orange-50' : ''} ${hasMultipleGastos && !isMercaderia ? 'bg-blue-50' : ''}`}
                       onClick={() => isMercaderia && setShowMercaderiaModal(true)}
                     >
                       <td className="px-4 py-3">
-                        <span className="text-lg mr-2">{cat.emoji}</span>
-                        <span className="font-medium text-gray-900">{cat.nombre}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg mr-1">{cat.emoji}</span>
+                          <span className="font-medium text-gray-900">{cat.nombre}</span>
+                          {hasMultipleGastos && (
+                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
+                              {cat.gastoCount} entradas
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
-                          <input
-                            type="number"
-                            value={cat.monto || ''}
-                            onChange={e => updateMonto(cat.id, e.target.value)}
-                            className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
-                            placeholder="0"
-                          />
-                        </div>
+                        {isMercaderia || hasMultipleGastos ? (
+                          <div className="px-3 py-1.5 text-sm text-right font-semibold text-gray-700">
+                            ${cat.monto.toLocaleString('es-AR')}
+                          </div>
+                        ) : (
+                          <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                            <input
+                              type="number"
+                              value={cat.monto || ''}
+                              onChange={e => updateMonto(cat.id, e.target.value)}
+                              className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
+                              placeholder="0"
+                            />
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         {isMercaderia ? (
                           <span className="text-sm text-orange-600 font-medium">Ver desglose →</span>
+                        ) : hasMultipleGastos ? (
+                          <span className="text-sm text-blue-600 font-medium">Ver desglose →</span>
                         ) : (
                           <input
                             type="text"

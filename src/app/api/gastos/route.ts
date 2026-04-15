@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
       const categoryGastos = (gastos || []).filter(g => g.gasto_categoria_id === cat.id);
       const monto = categoryGastos.reduce((sum, g) => sum + (g.monto || 0), 0);
       const notas = categoryGastos.map(g => g.notas).filter(Boolean).join(', ');
-      return { ...cat, gasto_id: categoryGastos[0]?.id || null, monto, notas };
+      const hasMultiple = categoryGastos.length > 1;
+      return { ...cat, gasto_id: categoryGastos[0]?.id || null, monto, notas, hasMultiple, gastoCount: categoryGastos.length };
     });
 
     const totalMes = result.reduce((sum, g) => sum + g.monto, 0);
@@ -41,7 +42,38 @@ export async function POST(req: NextRequest) {
 
       for (const g of gastos) {
         if (g.gasto_id) {
-          await supabase.from('gastos_mensuales').update({ monto: g.monto || 0, notas: g.notas || '' }).eq('id', g.gasto_id).eq('negocio_id', negocioId);
+          // Check if this category has multiple gastos
+          const { data: otherGastos } = await supabase
+            .from('gastos_mensuales')
+            .select('id')
+            .eq('gasto_categoria_id', g.gasto_categoria_id)
+            .eq('mes', mes)
+            .eq('negocio_id', negocioId);
+
+          if (otherGastos && otherGastos.length > 1) {
+            // Multiple gastos exist for this category - delete all and create a new consolidated one
+            // This prevents the concatenation bug where aggregated data overwrites individual entries
+            await supabase
+              .from('gastos_mensuales')
+              .delete()
+              .eq('gasto_categoria_id', g.gasto_categoria_id)
+              .eq('mes', mes)
+              .eq('negocio_id', negocioId);
+
+            // Insert a new single gasto with the aggregated data
+            if (g.monto > 0 || g.notas) {
+              await supabase.from('gastos_mensuales').insert({
+                gasto_categoria_id: g.gasto_categoria_id,
+                mes,
+                monto: g.monto || 0,
+                notas: g.notas || '',
+                negocio_id: negocioId,
+              });
+            }
+          } else {
+            // Single gasto - safe to update
+            await supabase.from('gastos_mensuales').update({ monto: g.monto || 0, notas: g.notas || '' }).eq('id', g.gasto_id).eq('negocio_id', negocioId);
+          }
         } else if (g.monto > 0 || g.notas) {
           await supabase.from('gastos_mensuales').insert({ gasto_categoria_id: g.gasto_categoria_id, mes, monto: g.monto || 0, notas: g.notas || '', negocio_id: negocioId });
         }
