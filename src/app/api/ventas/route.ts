@@ -91,9 +91,18 @@ export async function GET(req: NextRequest) {
       throw new Error(`Failed to fetch sales: ${error.message}`);
     }
 
-    // Calculate summary
-    const totalVentas = (ventas || []).reduce((sum, v) => sum + v.monto_total, 0);
-    const cantidadVentas = ventas?.length || 0;
+    // Calculate summary - EXCLUDE "Pago Online" from income (it's pending)
+    // Only count: Local sales + Online Efectivo
+    const ventasParaIngresos = (ventas || []).filter(v => {
+      // Exclude online Pago Online (pending payment)
+      if (v.canal === 'online' && v.metodo_pago === 'Pago Online') {
+        return false;
+      }
+      return true;
+    });
+
+    const totalVentas = ventasParaIngresos.reduce((sum, v) => sum + v.monto_total, 0);
+    const cantidadVentas = ventasParaIngresos.length || 0;
     const promedioVenta = cantidadVentas > 0 ? Math.round(totalVentas / cantidadVentas) : 0;
 
     return NextResponse.json({
