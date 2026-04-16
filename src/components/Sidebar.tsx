@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, TrendingUp, ShoppingCart, Menu, X, LogOut, Pencil, Check } from 'lucide-react';
+import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, TrendingUp, ShoppingCart, Menu, X, LogOut, Pencil, Check, BarChart2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 
 const links = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
+  { href: '/analytics', label: 'Análisis', icon: BarChart2 },
   { href: '/entregas', label: 'Entregas', icon: Package },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/insumos', label: 'Insumos', icon: Package },
