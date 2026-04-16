@@ -188,10 +188,11 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM ingresos_categorias WHERE negocio_id = v_negocio_id LIMIT 1) THEN
     INSERT INTO ingresos_categorias (nombre, emoji, orden, negocio_id) VALUES
       ('Ventas en Local', '🏪', 1, v_negocio_id),
-      ('Delivery Apps', '📱', 2, v_negocio_id),
-      ('Ventas por WhatsApp', '💬', 3, v_negocio_id),
-      ('Ventas Mayoristas', '📦', 4, v_negocio_id),
-      ('Otros Ingresos', '📋', 5, v_negocio_id);
+      ('Ventas Online', '🛒', 2, v_negocio_id),
+      ('Delivery Apps', '📱', 3, v_negocio_id),
+      ('Ventas por WhatsApp', '💬', 4, v_negocio_id),
+      ('Ventas Mayoristas', '📦', 5, v_negocio_id),
+      ('Otros Ingresos', '📋', 6, v_negocio_id);
   END IF;
 
   RETURN jsonb_build_object(

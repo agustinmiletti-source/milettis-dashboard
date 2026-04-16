@@ -3,13 +3,26 @@ import { useState } from 'react';
 import { ChevronUp, ChevronDown, AlertCircle, TrendingUp, TrendingDown } from 'lucide-react';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 
+interface ChannelMetrics {
+  totalUnidades: number;
+  totalIngresos: number;
+  ventasPromedioDia: number;
+  diaMaximo: { fecha: string; cantidad: number };
+  diaMinimo: { fecha: string; cantidad: number };
+  horaMaxima: { hora: string; cantidad: number };
+}
+
 interface ProductoStats {
   receta_id: number | null;
   nombre: string;
   categoria: string;
+  ventasLocal?: ChannelMetrics;
+  ventasOnline?: ChannelMetrics;
   totalUnidades: number;
   totalIngresos: number;
   porcentajeIngresos: number;
+  porcentajeLocal?: number;
+  porcentajeOnline?: number;
   diaMaximo: { fecha: string; cantidad: number };
   diaMinimo: { fecha: string; cantidad: number };
   horaMaxima: { hora: string; cantidad: number };
@@ -117,6 +130,8 @@ export function SalesAnalyticsTable({ productos, loading }: SalesAnalyticsTableP
           <thead>
             <tr className="bg-gray-50 border-b">
               <SortHeader label="📦 Producto" sortKeyVal="nombre" />
+              <th className="px-4 py-3 font-medium text-gray-600 text-sm">🏪 Local</th>
+              <th className="px-4 py-3 font-medium text-gray-600 text-sm">🛒 Online</th>
               <SortHeader label="📊 Vendido" sortKeyVal="totalUnidades" />
               <SortHeader label="💰 Ingresos" sortKeyVal="totalIngresos" />
               <th className="px-4 py-3 font-medium text-gray-600 text-sm">% Total</th>
@@ -135,6 +150,28 @@ export function SalesAnalyticsTable({ productos, loading }: SalesAnalyticsTableP
                   <div>
                     <p className="font-medium text-gray-900">{p.nombre}</p>
                     <p className="text-xs text-gray-500">{p.categoria}</p>
+                  </div>
+                </td>
+
+                {/* Local */}
+                <td className="px-4 py-3">
+                  <div>
+                    <p className="font-semibold text-gray-900">{p.ventasLocal?.totalUnidades || 0}</p>
+                    <p className="text-xs text-gray-500">{(p.ventasLocal?.ventasPromedioDia || 0).toFixed(1)}/día</p>
+                    {p.porcentajeLocal !== undefined && (
+                      <p className="text-xs text-gray-400 mt-1">{p.porcentajeLocal.toFixed(1)}%</p>
+                    )}
+                  </div>
+                </td>
+
+                {/* Online */}
+                <td className="px-4 py-3">
+                  <div>
+                    <p className="font-semibold text-gray-900">{p.ventasOnline?.totalUnidades || 0}</p>
+                    <p className="text-xs text-gray-500">{(p.ventasOnline?.ventasPromedioDia || 0).toFixed(1)}/día</p>
+                    {p.porcentajeOnline !== undefined && (
+                      <p className="text-xs text-gray-400 mt-1">{p.porcentajeOnline.toFixed(1)}%</p>
+                    )}
                   </div>
                 </td>
 

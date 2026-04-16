@@ -15,15 +15,37 @@ interface Venta {
   fecha_hora: string;
   items: VentaItem[];
   monto_total: number;
+  canal?: string;
+}
+
+interface ChannelMetrics {
+  totalUnidades: number;
+  totalIngresos: number;
+  ventasPromedioDia: number;
+  diaMaximo: { fecha: string; cantidad: number };
+  diaMinimo: { fecha: string; cantidad: number };
+  horaMaxima: { hora: string; cantidad: number };
 }
 
 interface ProductoStats {
   receta_id: number | null;
   nombre: string;
   categoria: string;
+
+  // Channel breakdown (NEW)
+  ventasLocal: ChannelMetrics;
+  ventasOnline: ChannelMetrics;
+
+  // Totals (combined from both channels)
   totalUnidades: number;
   totalIngresos: number;
   porcentajeIngresos: number;
+
+  // Channel percentages (NEW)
+  porcentajeLocal: number;
+  porcentajeOnline: number;
+
+  // Existing fields
   diaMaximo: { fecha: string; cantidad: number };
   diaMinimo: { fecha: string; cantidad: number };
   horaMaxima: { hora: string; cantidad: number };
@@ -133,8 +155,23 @@ export async function GET(req: NextRequest) {
       .gte('fecha_venta', prevStart.toISOString().split('T')[0])
       .lt('fecha_venta', dateRange.inicio);
 
-    // Aggregate sales by product
+    // Aggregate sales by product with channel tracking
     const productStats = new Map<number | string, {
+      // Local channel
+      localUnidades: number;
+      localIngresos: number;
+      localVentasPorDia: Map<string, number>;
+      localVentasPorHora: Map<string, number>;
+      localUltimosDatos: { fecha_venta: string; fecha_hora: string }[];
+
+      // Online channel
+      onlineUnidades: number;
+      onlineIngresos: number;
+      onlineVentasPorDia: Map<string, number>;
+      onlineVentasPorHora: Map<string, number>;
+      onlineUltimosDatos: { fecha_venta: string; fecha_hora: string }[];
+
+      // Combined for aggregation
       totalUnidades: number;
       totalIngresos: number;
       ventasPorDia: Map<string, number>;
@@ -151,9 +188,20 @@ export async function GET(req: NextRequest) {
           const key = item.receta_id ? `rec_${item.receta_id}` : `item_${item.nombre}`;
           const receta = item.receta_id ? recetaMap.get(item.receta_id) : null;
           const categoria = receta ? categoriaMap.get(receta.categoria_id) || 'Sin categoría' : 'Sin categoría';
+          const canal = venta.canal || 'local'; // Default to local if not specified
 
           if (!productStats.has(key)) {
             productStats.set(key, {
+              localUnidades: 0,
+              localIngresos: 0,
+              localVentasPorDia: new Map(),
+              localVentasPorHora: new Map(),
+              localUltimosDatos: [],
+              onlineUnidades: 0,
+              onlineIngresos: 0,
+              onlineVentasPorDia: new Map(),
+              onlineVentasPorHora: new Map(),
+              onlineUltimosDatos: [],
               totalUnidades: 0,
               totalIngresos: 0,
               ventasPorDia: new Map(),
@@ -167,24 +215,81 @@ export async function GET(req: NextRequest) {
 
           const stats = productStats.get(key)!;
           if (!esAnterior) {
+            // Update totals
             stats.totalUnidades += item.cantidad;
             stats.totalIngresos += item.subtotal;
 
-            // Aggregate by day
+            // Aggregate by day (combined)
             const dia = venta.fecha_venta;
             stats.ventasPorDia.set(dia, (stats.ventasPorDia.get(dia) || 0) + item.cantidad);
 
-            // Aggregate by hour
+            // Aggregate by hour (combined)
             const hora = new Date(venta.fecha_hora).toISOString().split('T')[1].substring(0, 2) + ':00';
             stats.ventasPorHora.set(hora, (stats.ventasPorHora.get(hora) || 0) + item.cantidad);
 
             stats.ultimosDatos.push({ fecha_venta: venta.fecha_venta, fecha_hora: venta.fecha_hora });
+
+            // Channel-specific aggregation
+            if (canal === 'online') {
+              stats.onlineUnidades += item.cantidad;
+              stats.onlineIngresos += item.subtotal;
+              stats.onlineVentasPorDia.set(dia, (stats.onlineVentasPorDia.get(dia) || 0) + item.cantidad);
+              stats.onlineVentasPorHora.set(hora, (stats.onlineVentasPorHora.get(hora) || 0) + item.cantidad);
+              stats.onlineUltimosDatos.push({ fecha_venta: venta.fecha_venta, fecha_hora: venta.fecha_hora });
+            } else {
+              // local or any other channel treated as local
+              stats.localUnidades += item.cantidad;
+              stats.localIngresos += item.subtotal;
+              stats.localVentasPorDia.set(dia, (stats.localVentasPorDia.get(dia) || 0) + item.cantidad);
+              stats.localVentasPorHora.set(hora, (stats.localVentasPorHora.get(hora) || 0) + item.cantidad);
+              stats.localUltimosDatos.push({ fecha_venta: venta.fecha_venta, fecha_hora: venta.fecha_hora });
+            }
           }
         }
       }
     };
 
     procesarVentas(ventas as Venta[]);
+
+    // Helper function to calculate channel metrics
+    const calcularMetricasCanal = (
+      unidades: number,
+      ingresos: number,
+      ventasPorDia: Map<string, number>,
+      ventasPorHora: Map<string, number>,
+      ultimosDatos: { fecha_venta: string; fecha_hora: string }[]
+    ): ChannelMetrics => {
+      // Find day with max/min sales
+      const diasOrdenados = Array.from(ventasPorDia.entries()).sort((a, b) => b[1] - a[1]);
+      const diaMaximo = diasOrdenados[0];
+      const diaMinimo = diasOrdenados[diasOrdenados.length - 1];
+
+      // Find peak hour
+      const horasOrdenadas = Array.from(ventasPorHora.entries()).sort((a, b) => b[1] - a[1]);
+      const horaMaxima = horasOrdenadas[0];
+
+      // Calculate average per day
+      const diasUnicos = new Set(ultimosDatos.map(d => d.fecha_venta)).size;
+      const ventasPromedioDia = diasUnicos > 0 ? Math.round(unidades / diasUnicos * 100) / 100 : 0;
+
+      return {
+        totalUnidades: unidades,
+        totalIngresos: ingresos,
+        ventasPromedioDia,
+        diaMaximo: {
+          fecha: diaMaximo?.[0] || '',
+          cantidad: diaMaximo?.[1] || 0,
+        },
+        diaMinimo: {
+          fecha: diaMinimo?.[0] || '',
+          cantidad: diaMinimo?.[1] || 0,
+        },
+        horaMaxima: {
+          hora: horaMaxima?.[0] || '00:00',
+          cantidad: horaMaxima?.[1] || 0,
+        },
+      };
+    };
 
     // Build product analytics
     const totalIngresos = Array.from(productStats.values()).reduce((sum, p) => sum + p.totalIngresos, 0);
@@ -193,16 +298,33 @@ export async function GET(req: NextRequest) {
     for (const [key, stats] of productStats.entries()) {
       if (stats.totalUnidades === 0) continue;
 
-      // Find day with max/min sales
+      // Calculate channel metrics
+      const ventasLocal = calcularMetricasCanal(
+        stats.localUnidades,
+        stats.localIngresos,
+        stats.localVentasPorDia,
+        stats.localVentasPorHora,
+        stats.localUltimosDatos
+      );
+
+      const ventasOnline = calcularMetricasCanal(
+        stats.onlineUnidades,
+        stats.onlineIngresos,
+        stats.onlineVentasPorDia,
+        stats.onlineVentasPorHora,
+        stats.onlineUltimosDatos
+      );
+
+      // Find day with max/min sales (combined)
       const diasOrdenados = Array.from(stats.ventasPorDia.entries()).sort((a, b) => b[1] - a[1]);
       const diaMaximo = diasOrdenados[0];
       const diaMinimo = diasOrdenados[diasOrdenados.length - 1];
 
-      // Find peak hour
+      // Find peak hour (combined)
       const horasOrdenadas = Array.from(stats.ventasPorHora.entries()).sort((a, b) => b[1] - a[1]);
       const horaMaxima = horasOrdenadas[0];
 
-      // Calculate average per day
+      // Calculate average per day (combined)
       const diasUnicos = new Set(stats.ultimosDatos.map(d => d.fecha_venta)).size;
       const ventasPromedioDia = diasUnicos > 0 ? Math.round(stats.totalUnidades / diasUnicos * 100) / 100 : 0;
 
@@ -252,13 +374,25 @@ export async function GET(req: NextRequest) {
         alerta = 'bajo';
       }
 
+      // Calculate channel percentages
+      const porcentajeLocal = stats.totalUnidades > 0
+        ? Math.round((stats.localUnidades / stats.totalUnidades) * 10000) / 100
+        : 0;
+      const porcentajeOnline = stats.totalUnidades > 0
+        ? Math.round((stats.onlineUnidades / stats.totalUnidades) * 10000) / 100
+        : 0;
+
       productos.push({
         receta_id: stats.receta_id,
         nombre: stats.nombre,
         categoria: stats.categoria,
+        ventasLocal,
+        ventasOnline,
         totalUnidades: stats.totalUnidades,
         totalIngresos: stats.totalIngresos,
         porcentajeIngresos: totalIngresos > 0 ? Math.round((stats.totalIngresos / totalIngresos) * 10000) / 100 : 0,
+        porcentajeLocal,
+        porcentajeOnline,
         diaMaximo: {
           fecha: diaMaximo?.[0] || '',
           cantidad: diaMaximo?.[1] || 0,

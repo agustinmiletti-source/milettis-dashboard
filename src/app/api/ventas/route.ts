@@ -40,7 +40,7 @@ function getStartOfMonth() {
 }
 
 /**
- * GET /api/ventas?filtro=hoy|semana|mes&fecha_inicio=YYYY-MM-DD&fecha_fin=YYYY-MM-DD
+ * GET /api/ventas?filtro=hoy|semana|mes&fecha_inicio=YYYY-MM-DD&fecha_fin=YYYY-MM-DD&canal=local|online|delivery&metodo_pago=...
  * Returns sales for the given period with summary statistics
  */
 export async function GET(req: NextRequest) {
@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
 
     const filtro = searchParams.get('filtro') || 'hoy';
     const metodoPago = searchParams.get('metodo_pago');
+    const canal = searchParams.get('canal');
     const hoy = getCurrentDate();
     let fechaInicio = searchParams.get('fecha_inicio');
     let fechaFin = searchParams.get('fecha_fin');
@@ -77,6 +78,11 @@ export async function GET(req: NextRequest) {
     // Add filter by payment method if provided
     if (metodoPago) {
       query = query.eq('metodo_pago', metodoPago);
+    }
+
+    // Add filter by canal if provided
+    if (canal) {
+      query = query.eq('canal', canal);
     }
 
     const { data: ventas, error } = await query.order('fecha_hora', { ascending: false });
@@ -130,7 +136,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ fieldErrors }, { status: 400 });
     }
 
-    const { fecha_venta, items, metodo_pago, notas } = validation.data;
+    const { fecha_venta, items, metodo_pago, notas, canal = 'local' } = validation.data;
 
     // Calculate total
     const monto_total = items.reduce((sum, item) => {
@@ -154,6 +160,7 @@ export async function POST(req: NextRequest) {
         monto_total,
         metodo_pago,
         notas,
+        canal,
       })
       .select()
       .single();
@@ -180,43 +187,61 @@ export async function POST(req: NextRequest) {
       // Don't fail the request, just log the issue
     }
 
-    // Auto-save to ingresos as "Ventas en el Local"
+    // Auto-save to ingresos with conditional logic based on canal and metodo_pago
     try {
       const mes = fecha_venta.substring(0, 7); // YYYY-MM format
+      let shouldRegisterIncome = false;
+      let categoryName = '';
 
-      // Get the "Ventas en el Local" category
-      const { data: categoria } = await supabase
-        .from('ingresos_categorias')
-        .select('id')
-        .eq('nombre', 'Ventas en el Local')
-        .single();
+      // Determine if income should be registered immediately
+      if (canal === 'local') {
+        // Local sales always register income
+        shouldRegisterIncome = true;
+        categoryName = 'Ventas en Local';
+      } else if (canal === 'online') {
+        // Online sales: only Efectivo registers income immediately
+        if (metodo_pago === 'Efectivo') {
+          shouldRegisterIncome = true;
+          categoryName = 'Ventas Online';
+        }
+        // Pago Online does NOT register income (pending verification)
+      }
 
-      if (categoria) {
-        // Check if income entry for this month already exists
-        const { data: ingresoExistente } = await supabase
-          .from('ingresos_mensuales')
-          .select('id, monto')
-          .eq('mes', mes)
-          .eq('negocio_id', negocioId)
-          .eq('ingreso_categoria_id', categoria.id)
+      if (shouldRegisterIncome) {
+        // Get the appropriate category
+        const { data: categoria } = await supabase
+          .from('ingresos_categorias')
+          .select('id')
+          .eq('nombre', categoryName)
           .single();
 
-        if (ingresoExistente) {
-          // Update existing entry by adding the new sale amount
-          await supabase
+        if (categoria) {
+          // Check if income entry for this month already exists
+          const { data: ingresoExistente } = await supabase
             .from('ingresos_mensuales')
-            .update({ monto: ingresoExistente.monto + monto_total })
-            .eq('id', ingresoExistente.id);
-        } else {
-          // Create new entry
-          await supabase
-            .from('ingresos_mensuales')
-            .insert({
-              mes,
-              negocio_id: negocioId,
-              ingreso_categoria_id: categoria.id,
-              monto: monto_total,
-            });
+            .select('id, monto')
+            .eq('mes', mes)
+            .eq('negocio_id', negocioId)
+            .eq('ingreso_categoria_id', categoria.id)
+            .single();
+
+          if (ingresoExistente) {
+            // Update existing entry by adding the new sale amount
+            await supabase
+              .from('ingresos_mensuales')
+              .update({ monto: ingresoExistente.monto + monto_total })
+              .eq('id', ingresoExistente.id);
+          } else {
+            // Create new entry
+            await supabase
+              .from('ingresos_mensuales')
+              .insert({
+                mes,
+                negocio_id: negocioId,
+                ingreso_categoria_id: categoria.id,
+                monto: monto_total,
+              });
+          }
         }
       }
     } catch (err) {
@@ -260,7 +285,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid data' }, { status: 400 });
     }
 
-    const { fecha_venta, items, metodo_pago, notas } = validation.data;
+    const { fecha_venta, items, metodo_pago, notas, canal = 'local' } = validation.data;
 
     // Calculate total
     const monto_total = items.reduce((sum, item) => {
@@ -282,6 +307,7 @@ export async function PUT(req: NextRequest) {
         monto_total,
         metodo_pago,
         notas,
+        canal,
         updated_at: getCurrentDateTime(),
       })
       .eq('id', parseInt(id))

@@ -32,6 +32,7 @@ interface VentaFormProps {
   venta?: Venta | null;
   onSave: () => void;
   onCancel: () => void;
+  canal?: 'local' | 'online' | 'delivery';
 }
 
 function getCurrentDate(): string {
@@ -39,7 +40,7 @@ function getCurrentDate(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
+export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFormProps) {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [fecha_venta, setFechaVenta] = useState(venta?.fecha_venta || getCurrentDate());
   const [items, setItems] = useState<VentaItem[]>(venta?.items || []);
@@ -95,6 +96,7 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
       })),
       metodo_pago,
       notas: notas || undefined,
+      canal,
     };
 
     if (!validate(payload)) return;
@@ -252,24 +254,54 @@ export function VentaForm({ venta, onSave, onCancel }: VentaFormProps) {
           {/* Método de Pago */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
-              Método de Pago (Opcional)
+              Método de Pago {canal === 'online' ? '(Requerido)' : '(Opcional)'}
             </label>
-            <select
-              value={metodo_pago || ''}
-              onChange={(e) => {
-                setMetodoPago((e.target.value as any) || undefined);
-                setMontoEntregado('');
-              }}
-              className="w-full px-3 py-2 border border-slate-300 rounded-md"
-            >
-              <option value="">-- No especificado --</option>
-              <option value="Efectivo">💵 Efectivo</option>
-              <option value="Transferencia">📱 Transferencia</option>
-              <option value="QR">📲 QR</option>
-              <option value="Tarjeta de Debito">💳 Tarjeta de Débito</option>
-              <option value="Tarjeta de Credito">💳 Tarjeta de Crédito</option>
-            </select>
+            {canal === 'online' ? (
+              // Online: Solo 2 métodos
+              <select
+                value={metodo_pago || ''}
+                onChange={(e) => {
+                  setMetodoPago((e.target.value as any) || undefined);
+                  setMontoEntregado('');
+                }}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              >
+                <option value="">-- Seleccionar método --</option>
+                <option value="Pago Online">💳 Pago Online</option>
+                <option value="Efectivo">💵 Efectivo</option>
+              </select>
+            ) : (
+              // Local: 5 métodos
+              <select
+                value={metodo_pago || ''}
+                onChange={(e) => {
+                  setMetodoPago((e.target.value as any) || undefined);
+                  setMontoEntregado('');
+                }}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              >
+                <option value="">-- No especificado --</option>
+                <option value="Efectivo">💵 Efectivo</option>
+                <option value="Transferencia">📱 Transferencia</option>
+                <option value="QR">📲 QR</option>
+                <option value="Tarjeta de Debito">💳 Tarjeta de Débito</option>
+                <option value="Tarjeta de Credito">💳 Tarjeta de Crédito</option>
+              </select>
+            )}
           </div>
+
+          {/* Info Box para Ventas Online */}
+          {canal === 'online' && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+              <p className="text-sm text-emerald-800">
+                <strong>ℹ️ Métodos de pago:</strong>
+              </p>
+              <ul className="text-sm text-emerald-700 mt-2 space-y-1 ml-4">
+                <li>💳 <strong>Pago Online:</strong> Se registra como ingreso pendiente de verificación</li>
+                <li>💵 <strong>Efectivo:</strong> Se registra como ingreso inmediato</li>
+              </ul>
+            </div>
+          )}
 
           {/* Cálculo de Vuelto - Solo si es Efectivo */}
           {metodo_pago === 'Efectivo' && (
