@@ -100,7 +100,7 @@ export function Sidebar() {
             </div>
           )}
         </div>
-        <nav className="p-4 space-y-2 flex-1">
+        <nav className="p-4 space-y-2 flex-1 overflow-y-auto">
           {links.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (
