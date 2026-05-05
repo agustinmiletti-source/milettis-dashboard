@@ -38,10 +38,10 @@ export const ADVANCED_ROUTE_PREFIXES = [
   '/notas',
 ];
 
-export const CLIENT_DEFAULT_ROUTE = '/ventas';
+export const CLIENT_DEFAULT_ROUTE = '/cliente';
 
 const clientLinks: NavigationLink[] = [
-  { href: '/ventas', label: 'Inicio', icon: Home },
+  { href: '/cliente', label: 'Inicio', icon: Home },
   { href: '/ingresos', label: 'Ventas / Ingresos simples', icon: ShoppingCart },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/inventario', label: 'Compras / Mercadería', icon: Package },

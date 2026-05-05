@@ -15,7 +15,7 @@ const ADVANCED_ROUTE_PREFIXES = [
   '/reportes',
   '/notas',
 ];
-const CLIENT_DEFAULT_ROUTE = '/ventas';
+const CLIENT_DEFAULT_ROUTE = '/cliente';
 
 function isAdvancedRoute(pathname: string) {
   return ADVANCED_ROUTE_PREFIXES.some(prefix => (
