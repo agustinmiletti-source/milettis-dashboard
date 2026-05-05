@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { createSupabaseServer } from './supabase-server';
 import {
   getActiveNegocioForUser,
@@ -7,6 +8,7 @@ import {
 } from './permissions';
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServer>>;
+export const ACTIVE_NEGOCIO_COOKIE = 'opsbite_active_negocio_id';
 
 export interface RequireAuthResult {
   supabase: SupabaseServerClient;
@@ -28,20 +30,22 @@ export async function getNegocioId(): Promise<number | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const active = await getActiveNegocioForUser(supabase, user.id).catch(() => null);
+  const preferredNegocioId = await getPreferredNegocioIdFromCookie();
+  const active = await getActiveNegocioForUser(supabase, user.id, preferredNegocioId).catch(() => null);
   if (active) return active.membership.negocio_id;
 
   const ownerFallback = await getOwnerFallbackMembership(supabase, user.id);
   return ownerFallback?.negocio_id || null;
 }
 
-export async function requireAuth(): Promise<RequireAuthResult> {
+export async function requireAuth(options?: { negocioId?: number }): Promise<RequireAuthResult> {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) throw new Error('Not authenticated');
 
-  const active = await getActiveNegocioForUser(supabase, user.id).catch(() => null);
+  const preferredNegocioId = options?.negocioId ?? await getPreferredNegocioIdFromCookie();
+  const active = await getActiveNegocioForUser(supabase, user.id, preferredNegocioId).catch(() => null);
 
   if (active) {
     const { membership, memberships } = active;
@@ -70,6 +74,21 @@ export async function requireAuth(): Promise<RequireAuthResult> {
   }
 
   throw new Error('No active negocio membership found');
+}
+
+async function getPreferredNegocioIdFromCookie(): Promise<number | undefined> {
+  try {
+    const cookieStore = await cookies();
+    const rawValue = cookieStore.get(ACTIVE_NEGOCIO_COOKIE)?.value;
+    if (!rawValue) return undefined;
+
+    const negocioId = Number(rawValue);
+    if (!Number.isInteger(negocioId) || negocioId <= 0) return undefined;
+
+    return negocioId;
+  } catch {
+    return undefined;
+  }
 }
 
 async function getOwnerFallbackMembership(

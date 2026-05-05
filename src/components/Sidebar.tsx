@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, TrendingUp, ShoppingCart, Menu, X, LogOut, Pencil, Check, BarChart2, Truck } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
+import { NegocioSwitcher } from './NegocioSwitcher';
 
 const links = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -99,6 +100,7 @@ export function Sidebar() {
               </button>
             </div>
           )}
+          <NegocioSwitcher />
         </div>
         <nav className="p-4 space-y-2 flex-1 overflow-y-auto">
           {links.map(({ href, label, icon: Icon }) => {
