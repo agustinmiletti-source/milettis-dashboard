@@ -56,6 +56,11 @@ function nextMonth(mes: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function isMercaderiaCategoria(nombre: string): boolean {
+  const normalized = nombre.toLowerCase();
+  return normalized.includes('mercadería') || normalized.includes('mercaderia');
+}
+
 export default function GastosPage() {
   const [mes, setMes] = useState(getCurrentMonth());
   const [categorias, setCategorias] = useState<GastoCategoria[]>([]);
@@ -111,17 +116,38 @@ export default function GastosPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const gastos = categorias.map(c => ({
-        gasto_id: c.gasto_id,
-        gasto_categoria_id: c.id,
-        monto: c.monto,
-        notas: c.notas,
-      }));
-      await fetch('/api/gastos', {
+      const gastos = categorias
+        .filter(c => editedRows.has(c.id))
+        .filter(c => !isMercaderiaCategoria(c.nombre))
+        .filter(c => !c.hasMultiple)
+        .map(c => ({
+          gasto_id: c.gasto_id,
+          gasto_categoria_id: c.id,
+          monto: c.monto,
+          notas: c.notas,
+        }));
+
+      if (gastos.length === 0) {
+        toast.info('No hay gastos generales para guardar');
+        setEditedRows(new Set());
+        setSaved(true);
+        setSaving(false);
+        return;
+      }
+
+      const res = await fetch('/api/gastos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mes, gastos }),
       });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || 'Error al guardar los gastos');
+        setSaving(false);
+        return;
+      }
+
       setSaved(true);
       setEditedRows(new Set());
       loadData();
@@ -352,7 +378,7 @@ export default function GastosPage() {
                 {categorias.map(cat => {
                   const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
                   const isEdited = editedRows.has(cat.id);
-                  const isMercaderia = cat.nombre.toLowerCase().includes('mercadería') || cat.nombre.toLowerCase().includes('mercaderia');
+                  const isMercaderia = isMercaderiaCategoria(cat.nombre);
                   const hasMultipleGastos = cat.hasMultiple || false;
                   return (
                     <tr
@@ -444,7 +470,7 @@ export default function GastosPage() {
           <h2 className="text-lg font-semibold text-gray-900 mb-4">📦 Gastos Variables de Mercadería</h2>
           <MercaderiaGastos
             mes={mes}
-            mercaderiaId={categorias.find(c => c.nombre.toLowerCase().includes('mercadería') || c.nombre.toLowerCase().includes('mercaderia'))?.id || 0}
+            mercaderiaId={categorias.find(c => isMercaderiaCategoria(c.nombre))?.id || 0}
             onGastoAdded={loadData}
           />
         </div>
@@ -480,7 +506,7 @@ export default function GastosPage() {
       {showMercaderiaModal && (
         <MercaderiaDesgloceModal
           mes={mes}
-          mercaderiaId={categorias.find(c => c.nombre.toLowerCase().includes('mercadería') || c.nombre.toLowerCase().includes('mercaderia'))?.id || 0}
+          mercaderiaId={categorias.find(c => isMercaderiaCategoria(c.nombre))?.id || 0}
           onClose={() => setShowMercaderiaModal(false)}
           onGastoAdded={loadData}
         />

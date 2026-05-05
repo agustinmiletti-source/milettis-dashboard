@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
-import { GastoSchema } from '@/lib/validation';
+
+function isMercaderiaCategoria(nombre: string): boolean {
+  const normalized = nombre.toLowerCase();
+  return normalized.includes('mercadería') || normalized.includes('mercaderia');
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -41,39 +45,46 @@ export async function POST(req: NextRequest) {
       const { mes, gastos } = body;
 
       for (const g of gastos) {
+        const { data: categoria } = await supabase
+          .from('gastos_categorias')
+          .select('id, nombre')
+          .eq('id', g.gasto_categoria_id)
+          .eq('negocio_id', negocioId)
+          .maybeSingle();
+
+        if (!categoria) {
+          return NextResponse.json({ error: 'Categoría de gasto no encontrada' }, { status: 400 });
+        }
+
+        if (isMercaderiaCategoria(categoria.nombre)) {
+          return NextResponse.json(
+            { error: 'Mercadería debe editarse desde el desglose de mercadería' },
+            { status: 400 }
+          );
+        }
+
+        const { data: existingGastos } = await supabase
+          .from('gastos_mensuales')
+          .select('id')
+          .eq('gasto_categoria_id', g.gasto_categoria_id)
+          .eq('mes', mes)
+          .eq('negocio_id', negocioId);
+
+        if (existingGastos && existingGastos.length > 1) {
+          console.warn('Skipping batch update for category with multiple gastos', {
+            negocioId,
+            mes,
+            gasto_categoria_id: g.gasto_categoria_id,
+            count: existingGastos.length,
+          });
+          return NextResponse.json(
+            { error: 'Esta categoría tiene múltiples gastos y debe editarse desde su desglose' },
+            { status: 409 }
+          );
+        }
+
         if (g.gasto_id) {
-          // Check if this category has multiple gastos
-          const { data: otherGastos } = await supabase
-            .from('gastos_mensuales')
-            .select('id')
-            .eq('gasto_categoria_id', g.gasto_categoria_id)
-            .eq('mes', mes)
-            .eq('negocio_id', negocioId);
-
-          if (otherGastos && otherGastos.length > 1) {
-            // Multiple gastos exist for this category - delete all and create a new consolidated one
-            // This prevents the concatenation bug where aggregated data overwrites individual entries
-            await supabase
-              .from('gastos_mensuales')
-              .delete()
-              .eq('gasto_categoria_id', g.gasto_categoria_id)
-              .eq('mes', mes)
-              .eq('negocio_id', negocioId);
-
-            // Insert a new single gasto with the aggregated data
-            if (g.monto > 0 || g.notas) {
-              await supabase.from('gastos_mensuales').insert({
-                gasto_categoria_id: g.gasto_categoria_id,
-                mes,
-                monto: g.monto || 0,
-                notas: g.notas || '',
-                negocio_id: negocioId,
-              });
-            }
-          } else {
-            // Single gasto - safe to update
-            await supabase.from('gastos_mensuales').update({ monto: g.monto || 0, notas: g.notas || '' }).eq('id', g.gasto_id).eq('negocio_id', negocioId);
-          }
+          await supabase.from('gastos_mensuales').update({ monto: g.monto || 0, notas: g.notas || '' }).eq('id', g.gasto_id).eq('negocio_id', negocioId);
         } else if (g.monto > 0 || g.notas) {
           await supabase.from('gastos_mensuales').insert({ gasto_categoria_id: g.gasto_categoria_id, mes, monto: g.monto || 0, notas: g.notas || '', negocio_id: negocioId });
         }
