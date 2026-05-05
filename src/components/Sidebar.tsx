@@ -1,38 +1,29 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Package, FlaskConical, BookOpen, BarChart3, Wallet, TrendingUp, ShoppingCart, Menu, X, LogOut, Pencil, Check, BarChart2, Truck } from 'lucide-react';
+import { Menu, X, LogOut, Pencil, Check } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
+import { getNavigationLinks } from '@/lib/role-navigation';
 import { NegocioSwitcher } from './NegocioSwitcher';
-
-const links = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
-  { href: '/ventas-online', label: 'Ventas Online', icon: Truck },
-  { href: '/analytics', label: 'Análisis', icon: BarChart2 },
-  { href: '/entregas', label: 'Entregas', icon: Package },
-  { href: '/gastos', label: 'Gastos', icon: Wallet },
-  { href: '/insumos', label: 'Insumos', icon: Package },
-  { href: '/inventario', label: 'Inventario', icon: TrendingUp },
-  { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
-  { href: '/recetas', label: 'Recetas', icon: BookOpen },
-  { href: '/ingresos', label: 'Ingresos', icon: TrendingUp },
-  { href: '/resumen', label: 'Resumen', icon: BarChart3 },
-];
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [negocioNombre, setNegocioNombre] = useState('');
+  const [role, setRole] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
+  const links = getNavigationLinks(role);
 
   useEffect(() => {
     fetch('/api/negocio')
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.nombre) setNegocioNombre(d.nombre); })
+      .then(d => {
+        if (d?.nombre) setNegocioNombre(d.nombre);
+        if (d?.role) setRole(d.role);
+      })
       .catch(() => {});
   }, []);
 
@@ -71,7 +62,7 @@ export function Sidebar() {
 
       <aside className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-gray-200 z-40 transform transition-transform lg:translate-x-0 flex flex-col ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="p-6 border-b border-gray-100">
-          <h1 className="text-xl font-bold text-gray-900">🥐 OpsBite</h1>
+          <h1 className="text-xl font-bold text-gray-900">OpsBite</h1>
           {editing ? (
             <div className="flex items-center gap-1 mt-1">
               <input
@@ -107,7 +98,7 @@ export function Sidebar() {
             const active = pathname === href;
             return (
               <Link
-                key={href}
+                key={`${href}-${label}`}
                 href={href}
                 onClick={() => setOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors touch-target ${
@@ -128,7 +119,7 @@ export function Sidebar() {
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors w-full"
           >
             <LogOut size={18} />
-            Cerrar sesión
+            Cerrar sesion
           </button>
         </div>
       </aside>

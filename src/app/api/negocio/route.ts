@@ -3,9 +3,9 @@ import { requireAuth } from '@/lib/auth';
 
 export async function GET() {
   try {
-    const { supabase, negocioId } = await requireAuth();
+    const { supabase, negocioId, role } = await requireAuth();
     const { data } = await supabase.from('negocios').select('id, nombre').eq('id', negocioId).single();
-    return NextResponse.json(data || { id: negocioId, nombre: 'Mi Negocio' });
+    return NextResponse.json({ ...(data || { id: negocioId, nombre: 'Mi Negocio' }), role });
   } catch {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
