@@ -1,4 +1,21 @@
 import { createSupabaseServer } from './supabase-server';
+import {
+  getActiveNegocioForUser,
+  type ActiveNegocio,
+  type NegocioMembership,
+  type NegocioRole,
+} from './permissions';
+
+type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServer>>;
+
+export interface RequireAuthResult {
+  supabase: SupabaseServerClient;
+  userId: string;
+  negocioId: number;
+  role: NegocioRole;
+  memberships: NegocioMembership[];
+  activeNegocio: ActiveNegocio;
+}
 
 export async function getUser() {
   const supabase = await createSupabaseServer();
@@ -11,38 +28,77 @@ export async function getNegocioId(): Promise<number | null> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data } = await supabase
-    .from('negocios')
-    .select('id')
-    .eq('owner_id', user.id)
-    .single();
+  const active = await getActiveNegocioForUser(supabase, user.id).catch(() => null);
+  if (active) return active.membership.negocio_id;
 
-  return data?.id || null;
+  const ownerFallback = await getOwnerFallbackMembership(supabase, user.id);
+  return ownerFallback?.negocio_id || null;
 }
 
-export async function requireAuth(): Promise<{ supabase: Awaited<ReturnType<typeof createSupabaseServer>>; userId: string; negocioId: number }> {
+export async function requireAuth(): Promise<RequireAuthResult> {
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) throw new Error('Not authenticated');
 
-  // Try to find existing negocio
+  const active = await getActiveNegocioForUser(supabase, user.id).catch(() => null);
+
+  if (active) {
+    const { membership, memberships } = active;
+    return {
+      supabase,
+      userId: user.id,
+      negocioId: membership.negocio_id,
+      role: membership.role,
+      memberships,
+      activeNegocio: membership.negocio || { id: membership.negocio_id },
+    };
+  }
+
+  // Compatibility fallback for deployments where the membership backfill has not
+  // been applied yet. This does not create a negocio; setup/seed owns creation.
+  const ownerFallback = await getOwnerFallbackMembership(supabase, user.id);
+  if (ownerFallback) {
+    return {
+      supabase,
+      userId: user.id,
+      negocioId: ownerFallback.negocio_id,
+      role: 'owner',
+      memberships: [ownerFallback],
+      activeNegocio: ownerFallback.negocio || { id: ownerFallback.negocio_id },
+    };
+  }
+
+  throw new Error('No active negocio membership found');
+}
+
+async function getOwnerFallbackMembership(
+  supabase: SupabaseServerClient,
+  userId: string
+): Promise<NegocioMembership | null> {
   const { data } = await supabase
     .from('negocios')
-    .select('id')
-    .eq('owner_id', user.id)
-    .single();
+    .select('id, nombre, owner_id')
+    .eq('owner_id', userId)
+    .order('id', { ascending: true })
+    .limit(1)
+    .maybeSingle();
 
-  if (data) return { supabase, userId: user.id, negocioId: data.id };
+  if (!data) return null;
 
-  // Auto-create negocio if missing (handles failed registration or RLS issues)
-  const { data: newNegocio, error: createError } = await supabase
-    .from('negocios')
-    .insert({ nombre: 'Mi Negocio', owner_id: user.id })
-    .select()
-    .single();
-
-  if (createError || !newNegocio) throw new Error('Could not create negocio: ' + (createError?.message || 'unknown'));
-
-  return { supabase, userId: user.id, negocioId: newNegocio.id };
+  return {
+    id: 0,
+    negocio_id: Number(data.id),
+    user_id: userId,
+    role: 'owner',
+    status: 'active',
+    invited_by: null,
+    created_at: '',
+    updated_at: '',
+    negocio: {
+      id: Number(data.id),
+      nombre: data.nombre,
+      owner_id: data.owner_id,
+    },
+  };
 }

@@ -26,6 +26,14 @@ BEGIN
     RETURNING id INTO v_negocio_id;
   END IF;
 
+  -- Ensure the owner membership exists for multi-negocio access control.
+  INSERT INTO negocio_members (negocio_id, user_id, role, status)
+  VALUES (v_negocio_id, p_user_id, 'owner', 'active')
+  ON CONFLICT (negocio_id, user_id) DO UPDATE
+  SET role = 'owner',
+      status = 'active',
+      updated_at = now();
+
   -- Check if already seeded
   IF EXISTS (SELECT 1 FROM insumos WHERE negocio_id = v_negocio_id LIMIT 1) THEN
     RETURN jsonb_build_object('message', 'Already seeded', 'negocio_id', v_negocio_id);
