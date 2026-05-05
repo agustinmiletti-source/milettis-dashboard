@@ -1,5 +1,6 @@
 import { requireAuth } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
+import { addSaleToMonthlyIncome } from '@/lib/sales-income';
 
 // Get current date and time in Argentina timezone (UTC-3)
 function getArgentinaDate() {
@@ -22,6 +23,20 @@ function getCurrentDateTime() {
   const minutes = String(now.getMinutes()).padStart(2, '0');
   const seconds = String(now.getSeconds()).padStart(2, '0');
   return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+}
+
+function normalizePaymentMethod(metodoPago?: string) {
+  const map: Record<string, string> = {
+    efectivo: 'Efectivo',
+    tarjeta: 'Tarjeta de Debito',
+    transferencia: 'Transferencia',
+    qr: 'QR',
+    'tarjeta de debito': 'Tarjeta de Debito',
+    'tarjeta de credito': 'Tarjeta de Credito',
+  };
+
+  if (!metodoPago) return 'Efectivo';
+  return map[metodoPago.toLowerCase()] || metodoPago;
 }
 
 export async function GET(
@@ -149,6 +164,7 @@ export async function DELETE(
     // Create venta from mesa items
     if (mesa.items && mesa.items.length > 0) {
       const fecha_venta = getCurrentDate();
+      const metodoPagoNormalizado = normalizePaymentMethod(metodo_pago);
 
       const { data: venta, error: ventaError } = await supabase
         .from('ventas')
@@ -158,7 +174,8 @@ export async function DELETE(
           fecha_hora: getCurrentDateTime(),
           monto_total: mesa.total_consumido,
           items: mesa.items,
-          metodo_pago: metodo_pago || 'efectivo',
+          metodo_pago: metodoPagoNormalizado,
+          canal: 'local',
           notas: notas || `Mesa ${mesa.numero}`,
           mesa_id: mesaId,
           es_mesa_consumo: true,
@@ -167,6 +184,17 @@ export async function DELETE(
         .single();
 
       if (ventaError) throw ventaError;
+
+      try {
+        await addSaleToMonthlyIncome(supabase, {
+          negocioId,
+          fechaVenta: fecha_venta,
+          montoTotal: mesa.total_consumido,
+          canal: 'local',
+        });
+      } catch (err) {
+        console.error('Error updating ingresos for mesa sale:', err);
+      }
     }
 
     // Close mesa

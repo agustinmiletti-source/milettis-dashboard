@@ -16,6 +16,9 @@ interface Venta {
   fecha_venta: string;
   fecha_hora: string;
   monto_total: number;
+  monto_original?: number | null;
+  descuento_porcentaje?: number | null;
+  descuento_monto?: number | null;
   items: Array<{ receta_id?: number; nombre: string; cantidad: number; precio_unitario: number; subtotal: number }>;
   metodo_pago?: string;
   notas?: string;
@@ -330,7 +333,9 @@ export default function VentasPage() {
                   <th className="px-4 py-3 font-medium whitespace-nowrap">Hora</th>
                   <th className="px-4 py-3 font-medium">Items</th>
                   <th className="px-4 py-3 font-medium whitespace-nowrap">Cantidad</th>
-                  <th className="px-4 py-3 font-medium whitespace-nowrap">Total</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Precio original</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Descuento</th>
+                  <th className="px-4 py-3 font-medium whitespace-nowrap">Total final</th>
                   <th className="px-4 py-3 font-medium whitespace-nowrap">Pago</th>
                   <th className="px-4 py-3 font-medium whitespace-nowrap">Acciones</th>
                 </tr>
@@ -346,6 +351,14 @@ export default function VentasPage() {
                     </td>
                     <td className="px-4 py-3 text-right text-slate-600">
                       {v.items.reduce((sum, i) => sum + i.cantidad, 0)}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600">
+                      {fmt(v.monto_original ?? v.monto_total)}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600">
+                      {(v.descuento_porcentaje || 0) > 0
+                        ? `${v.descuento_porcentaje}% (${fmt(v.descuento_monto || 0)})`
+                        : '-'}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
                       {fmt(v.monto_total)}

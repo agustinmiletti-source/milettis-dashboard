@@ -24,6 +24,10 @@ interface Venta {
   id: number;
   fecha_venta: string;
   items: VentaItem[];
+  descuento_porcentaje?: number | null;
+  descuento_monto?: number | null;
+  monto_original?: number | null;
+  monto_total?: number | null;
   metodo_pago?: string;
   notas?: string;
 }
@@ -40,6 +44,10 @@ function getCurrentDate(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+function roundCurrency(value: number) {
+  return Math.round(value);
+}
+
 export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFormProps) {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [fecha_venta, setFechaVenta] = useState(venta?.fecha_venta || getCurrentDate());
@@ -47,13 +55,19 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
   const [metodo_pago, setMetodoPago] = useState<'Efectivo' | 'Transferencia' | 'QR' | 'Tarjeta de Debito' | 'Tarjeta de Credito' | undefined>(
     (venta?.metodo_pago as any) || undefined
   );
+  const [descuentoPorcentaje, setDescuentoPorcentaje] = useState<number | ''>(
+    venta?.descuento_porcentaje ? Number(venta.descuento_porcentaje) : ''
+  );
   const [notas, setNotas] = useState(venta?.notas || '');
   const [saving, setSaving] = useState(false);
   const [montoEntregado, setMontoEntregado] = useState<number | ''>('');
   const { errors, validate } = useFormValidation(VentaSchema);
 
   const totalVenta = items.reduce((sum, item) => sum + item.cantidad * item.precio_unitario, 0);
-  const vuelto = montoEntregado !== '' ? (montoEntregado as number) - totalVenta : 0;
+  const descuentoAplicado = descuentoPorcentaje === '' ? 0 : descuentoPorcentaje;
+  const descuentoMonto = roundCurrency(totalVenta * descuentoAplicado / 100);
+  const totalFinal = Math.max(0, roundCurrency(totalVenta - descuentoMonto));
+  const vuelto = montoEntregado !== '' ? (montoEntregado as number) - totalFinal : 0;
 
   useEffect(() => {
     // Load recetas
@@ -94,6 +108,7 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
         precio_unitario: item.precio_unitario,
         descripcion: item.descripcion || undefined,
       })),
+      descuento_porcentaje: descuentoAplicado,
       metodo_pago,
       notas: notas || undefined,
       canal,
@@ -235,14 +250,45 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
                 ))}
 
                 {/* Total */}
-                <div className="flex justify-end pt-3 border-t border-slate-200">
-                  <div className="text-right">
-                    <p className="text-sm text-slate-600">Total</p>
-                    <p className="text-2xl font-bold text-orange-600">
-                      ${items
-                        .reduce((sum, item) => sum + item.cantidad * item.precio_unitario, 0)
-                        .toLocaleString('es-AR')}
-                    </p>
+                <div className="pt-3 border-t border-slate-200 space-y-3">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                      Descuento %
+                    </label>
+                    <input
+                      type="number"
+                      value={descuentoPorcentaje}
+                      onChange={(e) => {
+                        if (e.target.value === '') {
+                          setDescuentoPorcentaje('');
+                          return;
+                        }
+
+                        const value = Number(e.target.value);
+                        setDescuentoPorcentaje(Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : '');
+                      }}
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      placeholder="Ej: 15"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                    />
+                    {errors.descuento_porcentaje && <p className="text-red-500 text-sm mt-1">{errors.descuento_porcentaje}</p>}
+                  </div>
+
+                  <div className="bg-orange-50 border border-orange-100 rounded-lg p-4 space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-slate-600">Precio original</span>
+                      <span className="font-semibold text-slate-900">${totalVenta.toLocaleString('es-AR')}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-slate-600">Descuento aplicado ({descuentoAplicado}%)</span>
+                      <span className="font-semibold text-orange-700">-${descuentoMonto.toLocaleString('es-AR')}</span>
+                    </div>
+                    <div className="border-t border-orange-100 pt-2 flex justify-between">
+                      <span className="text-sm font-medium text-slate-900">Total final</span>
+                      <span className="text-2xl font-bold text-orange-600">${totalFinal.toLocaleString('es-AR')}</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -327,7 +373,7 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
                 <div className="bg-white rounded-lg p-4 space-y-2 border border-blue-100">
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-600">Total de la venta:</span>
-                    <span className="font-semibold">${totalVenta.toLocaleString('es-AR')}</span>
+                    <span className="font-semibold">${totalFinal.toLocaleString('es-AR')}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-600">Monto entregado:</span>

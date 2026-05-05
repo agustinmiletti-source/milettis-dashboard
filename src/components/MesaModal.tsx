@@ -50,7 +50,7 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
   const [showSelector, setShowSelector] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [metodo_pago, setMetodoPago] = useState('efectivo');
+  const [metodo_pago, setMetodoPago] = useState('Efectivo');
   const [recetas, setRecetas] = useState<Receta[]>([]);
 
   useEffect(() => {
@@ -278,9 +278,11 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
                 onChange={(e) => setMetodoPago(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               >
-                <option value="efectivo">💵 Efectivo</option>
-                <option value="tarjeta">💳 Tarjeta</option>
-                <option value="transferencia">🏦 Transferencia</option>
+                <option value="Efectivo">💵 Efectivo</option>
+                <option value="Transferencia">🏦 Transferencia</option>
+                <option value="QR">📲 QR</option>
+                <option value="Tarjeta de Debito">💳 Tarjeta de Débito</option>
+                <option value="Tarjeta de Credito">💳 Tarjeta de Crédito</option>
               </select>
             </div>
           )}

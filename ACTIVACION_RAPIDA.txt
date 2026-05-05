@@ -1,0 +1,119 @@
+================================================================================
+⚡ ACTIVACIÓN RÁPIDA - VENTAS ONLINE (15 minutos)
+================================================================================
+
+TODO ESTÁ LISTO. Solo necesitas ejecutar estos pasos:
+
+================================================================================
+1️⃣ ABRE SUPABASE SQL EDITOR
+================================================================================
+
+URL: https://app.supabase.com
+→ Selecciona tu proyecto
+→ Menú izquierdo: SQL Editor
+→ Click "New query"
+
+================================================================================
+2️⃣ EJECUTA MIGRATION 013 (Agregar campo 'canal')
+================================================================================
+
+Copia TODO ESTO en el SQL Editor:
+
+---
+ALTER TABLE ventas
+ADD COLUMN canal VARCHAR(20) DEFAULT 'local';
+
+ALTER TABLE ventas
+ADD CONSTRAINT ventas_canal_check
+CHECK (canal IN ('local', 'online', 'delivery'));
+
+CREATE INDEX idx_ventas_canal
+ON ventas(negocio_id, canal, fecha_venta);
+
+CREATE INDEX idx_ventas_canal_metodo_pago
+ON ventas(negocio_id, canal, metodo_pago, fecha_venta);
+
+COMMENT ON COLUMN ventas.canal IS 'Channel: local, online, delivery';
+---
+
+→ Click "Run" (botón play arriba a la derecha)
+→ Espera a ver ✅ Success (si sale error "already exists" está bien)
+
+================================================================================
+3️⃣ EJECUTA MIGRATION 014 (Agregar categoría "Ventas Online")
+================================================================================
+
+Click "New query" de nuevo, copia TODO ESTO:
+
+---
+INSERT INTO ingresos_categorias (nombre, emoji, orden, negocio_id)
+SELECT 'Ventas Online', '🛒', 2, negocio_id
+FROM negocios
+WHERE negocio_id NOT IN (
+  SELECT DISTINCT negocio_id
+  FROM ingresos_categorias
+  WHERE nombre = 'Ventas Online'
+)
+ON CONFLICT DO NOTHING;
+
+SELECT COUNT(*) as resultado FROM ingresos_categorias
+WHERE nombre = 'Ventas Online';
+---
+
+→ Click "Run"
+→ Deberías ver un número (1, 2, 3, etc.)
+
+================================================================================
+4️⃣ PRUEBA EN LA APP (2 minutos)
+================================================================================
+
+Abre: https://milettis-dashboard.vercel.app (o tu dominio)
+
+VERIFICA:
+□ Aparece "Ventas Online" en el menú izquierdo
+□ Click en /ventas-online carga sin errores
+□ Muestra solo 2 métodos de pago: "Pago Online" y "Efectivo"
+
+PRUEBA UNA VENTA:
+1. Click "Nueva Venta Online"
+2. Selecciona un producto
+3. Cantidad: 1
+4. Método: Efectivo
+5. Monto: 100
+6. Click "Crear Venta"
+
+VERIFICA QUE REGISTRÓ INGRESO:
+→ Ve a /ingresos
+→ Deberías ver que "Ventas Online" aumentó
+
+================================================================================
+5️⃣ DEPLOY A VERCEL (2 minutos)
+================================================================================
+
+En tu terminal:
+
+cd path/to/milettis-tienda/milettis/dashboard
+git push origin main
+
+→ Vercel automáticamente deploya
+→ Ve a https://vercel.com/dashboard
+→ Espera a que termine (muestra ✅)
+
+================================================================================
+✅ ¡LISTO!
+================================================================================
+
+Tu sistema de Ventas Online está 100% funcional.
+
+Nuevas funciones:
+✅ /ventas → Ventas local (como antes)
+✅ /ventas-online → Ventas online (NUEVO)
+✅ /ingresos → Registra dinero por canal automáticamente
+✅ /analytics → Muestra ventas Local | Online | Total
+
+ARCHIVOS DE REFERENCIA:
+- PASO_A_PASO_MIGRACIONES.md (guía detallada)
+- CHECKLIST_ACTIVACION.md (checklist completo)
+- SUPABASE_MIGRATION_GUIDE.md (troubleshooting)
+
+================================================================================

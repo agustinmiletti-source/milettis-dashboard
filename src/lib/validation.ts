@@ -93,6 +93,7 @@ export const VentaItemSchema = z.object({
 export const VentaSchema = z.object({
   fecha_venta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato: YYYY-MM-DD"),
   items: z.array(VentaItemSchema).min(1, "Agrega al menos 1 item"),
+  descuento_porcentaje: z.number().min(0, "El descuento no puede ser negativo").max(100, "El descuento no puede superar 100%").optional().default(0),
   metodo_pago: z.enum(['Efectivo', 'Transferencia', 'QR', 'Tarjeta de Debito', 'Tarjeta de Credito', 'Pago Online']).optional(),
   notas: z.string().max(500, "Máximo 500 caracteres").optional(),
   canal: z.enum(['local', 'online', 'delivery']).default('local'),
