@@ -47,6 +47,7 @@ const clientLinks: NavigationLink[] = [
   { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/inventario', label: 'Compras / Mercadería', icon: Package },
   { href: '/inventario', label: 'Stock básico', icon: Warehouse },
+  { href: '/comprobantes', label: 'Comprobantes', icon: FileText },
   { href: '/bot/telegram', label: 'Conectar Telegram', icon: MessageCircle },
   { href: '/tareas', label: 'Tareas', icon: ClipboardList },
 ];
@@ -62,6 +63,7 @@ const consultantLinks: NavigationLink[] = [
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/resumen', label: 'Resumen', icon: BarChart2 },
   { href: '/reportes', label: 'Reportes', icon: FileText },
+  { href: '/comprobantes', label: 'Comprobantes', icon: FileText },
   { href: '/bot/telegram', label: 'Bot Telegram', icon: MessageCircle },
   { href: '/tareas', label: 'Tareas', icon: ClipboardList },
   { href: '/notas', label: 'Notas internas', icon: NotebookText },
