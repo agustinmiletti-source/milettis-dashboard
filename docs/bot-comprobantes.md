@@ -103,6 +103,8 @@ Variables de entorno:
 - `TELEGRAM_BOT_TOKEN`: token del bot de Telegram, usado para responder mensajes.
 - `TELEGRAM_WEBHOOK_SECRET`: opcional. Si se configura, el webhook valida el header `x-telegram-bot-api-secret-token`.
 - `SUPABASE_SERVICE_ROLE_KEY`: requerido desde Fase C para que el webhook pueda validar conexiones activas, subir archivos al bucket privado y crear comprobantes. Solo se usa despues de validar una `bot_connection` activa.
+- `OPENAI_API_KEY`: requerido desde Fase D para analizar comprobantes con Vision.
+- `OPENAI_VISION_MODEL`: opcional. Si no se define, se usa `gpt-4o-mini`.
 
 La activacion del codigo se hace con la funcion SQL `redeem_telegram_link_code`, que valida codigo pendiente, vencimiento y membresia activa antes de activar la conexion.
 
@@ -124,3 +126,42 @@ Si el chat tiene una `bot_connection` activa, el webhook:
 Si detecta un duplicado, crea una fila con `estado = duplicate` y avisa al usuario.
 
 OpenAI Vision, confirmacion e impacto en gastos quedan para fases posteriores.
+
+## Fase D: analisis con OpenAI Vision
+
+Endpoint:
+
+- `POST /api/comprobantes/[id]/process`
+
+El endpoint requiere usuario autenticado, lee el comprobante con RLS y valida que el usuario tenga membresia activa sobre el negocio del comprobante. Solo `owner`, `staff`, `consultant` y `admin` pueden procesar; `analyst` queda en lectura.
+
+Flujo:
+
+1. Busca un comprobante en `estado = uploaded`.
+2. Genera una signed URL temporal del archivo privado en Storage.
+3. Envia la imagen a OpenAI Vision pidiendo JSON estricto.
+4. Valida la salida con Zod.
+5. Actualiza `comprobantes` con proveedor, fecha, total, categoria sugerida, confianza y respuesta estructurada.
+6. Reemplaza los items anteriores de ese comprobante en `comprobante_items`.
+7. Cambia el estado a `ready_to_confirm` si hay total y proveedor o categoria clara; si falta total, queda en `needs_review`; si falla el procesamiento, queda en `failed`.
+
+Columnas actualizadas en `comprobantes`:
+
+- `tipo`
+- `proveedor_nombre`
+- `proveedor_cuit`
+- `fecha_emision`
+- `numero_comprobante`
+- `moneda`
+- `subtotal`
+- `impuestos`
+- `total`
+- `categoria_sugerida`
+- `confianza_ocr`
+- `confianza_clasificacion`
+- `raw_openai_response`
+- `error_message`
+- `estado`
+- `updated_at`
+
+Esta fase no confirma gastos, no impacta `gastos_mensuales`, no toca inventario y no modifica RLS.
