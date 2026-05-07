@@ -102,5 +102,25 @@ Variables de entorno:
 
 - `TELEGRAM_BOT_TOKEN`: token del bot de Telegram, usado para responder mensajes.
 - `TELEGRAM_WEBHOOK_SECRET`: opcional. Si se configura, el webhook valida el header `x-telegram-bot-api-secret-token`.
+- `SUPABASE_SERVICE_ROLE_KEY`: requerido desde Fase C para que el webhook pueda validar conexiones activas, subir archivos al bucket privado y crear comprobantes. Solo se usa despues de validar una `bot_connection` activa.
 
 La activacion del codigo se hace con la funcion SQL `redeem_telegram_link_code`, que valida codigo pendiente, vencimiento y membresia activa antes de activar la conexion.
+
+## Fase C: recepcion de imagenes
+
+El webhook acepta:
+
+- fotos de Telegram, usando la imagen de mayor resolucion disponible.
+- documentos con `mime_type` `image/jpeg`, `image/png` o `image/webp`.
+
+Si el chat tiene una `bot_connection` activa, el webhook:
+
+1. Descarga el archivo desde Telegram.
+2. Calcula `file_hash` con SHA-256.
+3. Busca duplicados por `negocio_id` y `file_hash`.
+4. Sube el archivo al bucket privado `comprobantes`.
+5. Crea una fila en `comprobantes` con `estado = uploaded` y `tipo = desconocido`.
+
+Si detecta un duplicado, crea una fila con `estado = duplicate` y avisa al usuario.
+
+OpenAI Vision, confirmacion e impacto en gastos quedan para fases posteriores.
