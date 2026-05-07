@@ -44,8 +44,23 @@ async function sendTelegramMessage(chatId: string, text: string) {
 export async function POST(req: NextRequest) {
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   const receivedSecret = req.headers.get('x-telegram-bot-api-secret-token');
+  const hasExpectedSecret = Boolean(expectedSecret);
+  const hasReceivedSecret = Boolean(receivedSecret);
+
+  console.info('Telegram webhook secret check:', {
+    hasExpectedSecret,
+    hasReceivedSecret,
+    headerName: 'X-Telegram-Bot-Api-Secret-Token',
+  });
 
   if (expectedSecret && receivedSecret !== expectedSecret) {
+    console.warn('Telegram webhook secret mismatch:', {
+      hasExpectedSecret,
+      hasReceivedSecret,
+      receivedLength: receivedSecret?.length || 0,
+      expectedLength: expectedSecret.length,
+    });
+
     return NextResponse.json({ error: 'Invalid webhook secret' }, { status: 401 });
   }
 
