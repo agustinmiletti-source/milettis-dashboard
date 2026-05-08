@@ -8,7 +8,6 @@ const ADVANCED_ROUTE_PREFIXES = [
   '/',
   '/agency',
   '/analytics',
-  '/insumos',
   '/mezclas',
   '/recetas',
   '/resumen',

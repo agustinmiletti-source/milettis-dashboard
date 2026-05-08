@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { Plus, TrendingDown, AlertCircle, CheckCircle2, Package } from 'lucide-react';
 import { toast } from 'sonner';
@@ -62,7 +63,7 @@ export default function InventarioPage() {
 
   const loadResumen = async () => {
     try {
-      const res = await fetch('/api/inventario/resumen');
+      const res = await fetch('/api/inventario');
       const data = await res.json();
       setInsumos(data.insumos || []);
       setResumen(data.resumen);
@@ -164,12 +165,21 @@ export default function InventarioPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Inventario</h1>
           <p className="text-slate-600">Gestion de stock e insumos. Las compras actualizan cantidades, no gastos financieros.</p>
         </div>
-        <Package className="w-10 h-10 text-orange-500" />
+        <div className="flex items-center gap-3">
+          <Link
+            href="/insumos"
+            className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
+          >
+            <Plus className="h-4 w-4" />
+            Crear insumo
+          </Link>
+          <Package className="w-10 h-10 text-orange-500" />
+        </div>
       </div>
 
       {/* Resumen Cards */}
