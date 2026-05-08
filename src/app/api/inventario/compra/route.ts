@@ -71,52 +71,8 @@ export async function POST(req: NextRequest) {
       throw movError;
     }
 
-    // Auto-register as expense in gastos_mensuales under "Mercadería" category
-    try {
-      const today = new Date();
-      const mes = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-      const monto_total = Math.round(cantidad * precio_unitario);
-
-      // Get or create "Mercadería" category
-      const { data: mercaderiaCategoria } = await supabase
-        .from('gastos_categorias')
-        .select('id')
-        .eq('negocio_id', negocioId)
-        .ilike('nombre', '%mercader%')
-        .single();
-
-      if (mercaderiaCategoria) {
-        // Check if expense entry exists for this month
-        const { data: gastoExistente } = await supabase
-          .from('gastos_mensuales')
-          .select('id, monto')
-          .eq('mes', mes)
-          .eq('negocio_id', negocioId)
-          .eq('gasto_categoria_id', mercaderiaCategoria.id)
-          .single();
-
-        if (gastoExistente) {
-          // Update existing entry
-          await supabase
-            .from('gastos_mensuales')
-            .update({ monto: gastoExistente.monto + monto_total })
-            .eq('id', gastoExistente.id);
-        } else {
-          // Create new entry
-          await supabase
-            .from('gastos_mensuales')
-            .insert({
-              mes,
-              negocio_id: negocioId,
-              gasto_categoria_id: mercaderiaCategoria.id,
-              monto: monto_total,
-            });
-        }
-      }
-    } catch (err) {
-      // Log but don't fail - inventory is already updated
-      console.warn('Error registering expense for purchase:', err);
-    }
+    // MVP: las compras de inventario no impactan automaticamente en gastos para evitar duplicacion.
+    // La mercaderia financiera se carga desde Gastos/Comprobantes.
 
     return NextResponse.json({
       success: true,

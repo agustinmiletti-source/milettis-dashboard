@@ -124,8 +124,8 @@ export default function ClientePage() {
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <QuickAction href="/ventas" icon={<ShoppingCart size={20} />} label="Cargar venta / ingreso" />
         <QuickAction href="/gastos" icon={<Wallet size={20} />} label="Cargar gasto" />
-        <QuickAction href="/gastos" icon={<Package size={20} />} label="Cargar mercadería" />
-        <QuickAction href="/inventario" icon={<Warehouse size={20} />} label="Actualizar stock" />
+        <QuickAction href="/gastos" icon={<Package size={20} />} label="Cargar mercaderia" helper="Dinero gastado" />
+        <QuickAction href="/inventario" icon={<Warehouse size={20} />} label="Actualizar stock" helper="Cantidades disponibles" />
       </section>
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -184,11 +184,14 @@ export default function ClientePage() {
   );
 }
 
-function QuickAction({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
+function QuickAction({ href, icon, label, helper }: { href: string; icon: React.ReactNode; label: string; helper?: string }) {
   return (
     <Link href={href} className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm font-medium text-gray-800 transition hover:border-amber-300 hover:bg-amber-50">
       <span className="rounded-lg bg-amber-100 p-2 text-amber-700">{icon}</span>
-      <span className="flex-1">{label}</span>
+      <span className="flex-1">
+        <span className="block">{label}</span>
+        {helper && <span className="mt-1 block text-xs font-normal text-gray-500">{helper}</span>}
+      </span>
       <PlusCircle size={16} className="text-gray-400" />
     </Link>
   );

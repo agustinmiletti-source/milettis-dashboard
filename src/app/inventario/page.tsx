@@ -167,7 +167,7 @@ export default function InventarioPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Inventario</h1>
-          <p className="text-slate-600">Gestión de stock e insumos. Compras se registran automáticamente en Finanzas</p>
+          <p className="text-slate-600">Gestion de stock e insumos. Las compras actualizan cantidades, no gastos financieros.</p>
         </div>
         <Package className="w-10 h-10 text-orange-500" />
       </div>
@@ -298,7 +298,7 @@ export default function InventarioPage() {
             <div className="space-y-4">
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                 <p className="text-sm text-blue-800">
-                  💡 <strong>Tip:</strong> Cuando registres una compra, automáticamente se agregará un gasto en la sección Finanzas bajo la categoría "Mercadería"
+                  <strong>Importante:</strong> Esta compra actualiza el stock. Para registrar el gasto financiero de mercaderia, usa Gastos - Mercaderia o carga el comprobante.
                 </p>
               </div>
               <form onSubmit={handleRegistrarCompra} className="max-w-md space-y-4">
