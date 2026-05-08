@@ -121,11 +121,12 @@ export default function ClientePage() {
         </div>
       </header>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <QuickAction href="/ventas" icon={<ShoppingCart size={20} />} label="Cargar venta / ingreso" />
-        <QuickAction href="/gastos" icon={<Wallet size={20} />} label="Cargar gasto" />
-        <QuickAction href="/gastos" icon={<Package size={20} />} label="Cargar mercaderia" helper="Dinero gastado" />
-        <QuickAction href="/inventario" icon={<Warehouse size={20} />} label="Actualizar stock" helper="Cantidades disponibles" />
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <QuickAction href="/ventas" icon={<ShoppingCart size={20} />} label="Cargar venta" helper="Registrá cuánto vendiste." />
+        <QuickAction href="/gastos" icon={<Wallet size={20} />} label="Cargar gasto" helper="Registrá gastos generales como luz, gas, alquiler, sueldos, seguros o servicios." />
+        <QuickAction href="/gastos" icon={<Package size={20} />} label="Cargar mercadería" helper="Registrá cuánto gastaste en carnicería, verdulería, lácteos, supermercado, envases u otros proveedores." />
+        <QuickAction href="/comprobantes" icon={<ClipboardList size={20} />} label="Tickets y facturas" helper="Revisá fotos enviadas por Telegram y cargalas como gasto o mercadería." />
+        <QuickAction href="/inventario" icon={<Warehouse size={20} />} label="Actualizar stock" helper="Controlá cantidades disponibles. Esto no registra dinero gastado." />
       </section>
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -144,7 +145,7 @@ export default function ClientePage() {
         <div className="rounded-lg border border-gray-200 bg-white p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="font-semibold text-gray-900">Stock básico</h2>
+              <h2 className="font-semibold text-gray-900">Stock</h2>
               <p className="text-sm text-gray-500">Estado operativo de insumos.</p>
             </div>
             <Link href="/inventario" className="text-sm font-medium text-amber-700 hover:text-amber-800">Ver inventario</Link>
@@ -155,12 +156,6 @@ export default function ClientePage() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <h2 className="font-semibold text-gray-900">Tareas pendientes</h2>
-          <div className="mt-4 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-600">
-            Módulo de tareas próximamente.
-          </div>
-        </div>
       </section>
 
       <section className="rounded-lg border border-gray-200 bg-white p-5">

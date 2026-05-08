@@ -123,10 +123,10 @@ export function MercaderiaGastos({ mes, mercaderiaId, onGastoAdded }: Mercaderia
 
       {/* Formulario */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-3">
-        <h3 className="font-semibold text-blue-900">Agregar gasto de Mercadería</h3>
+        <h3 className="font-semibold text-blue-900">Cargar compra de mercadería</h3>
         <div className="flex gap-3 flex-col sm:flex-row">
           <div className="flex-1">
-            <label className="text-xs text-gray-600 block mb-1">Tipo (Carnicería, Verdulería, etc.)</label>
+            <label className="text-xs text-gray-600 block mb-1">Detalle / proveedor</label>
             <input
               type="text"
               value={tipo}

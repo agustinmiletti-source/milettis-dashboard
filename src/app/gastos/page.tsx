@@ -467,7 +467,10 @@ export default function GastosPage() {
       {/* Sección Mercadería con gastos variables */}
       {categorias.length > 0 && (
         <div className="bg-white rounded-xl shadow-sm border p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">📦 Gastos Variables de Mercadería</h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-2">📦 Mercadería</h2>
+          <p className="mb-4 text-sm text-gray-500">
+            Acá registrás dinero gastado en mercadería. Esto no modifica cantidades de stock.
+          </p>
           <MercaderiaGastos
             mes={mes}
             mercaderiaId={categorias.find(c => isMercaderiaCategoria(c.nombre))?.id || 0}

@@ -42,14 +42,12 @@ export const CLIENT_DEFAULT_ROUTE = '/cliente';
 
 const clientLinks: NavigationLink[] = [
   { href: '/cliente', label: 'Inicio', icon: Home },
-  { href: '/ingresos', label: 'Ventas / Ingresos simples', icon: ShoppingCart },
+  { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
-  { href: '/insumos', label: 'Insumos', icon: Package },
-  { href: '/inventario', label: 'Compras / Mercadería', icon: Package },
-  { href: '/inventario', label: 'Stock básico', icon: Warehouse },
-  { href: '/comprobantes', label: 'Comprobantes', icon: FileText },
-  { href: '/bot/telegram', label: 'Conectar Telegram', icon: MessageCircle },
-  { href: '/tareas', label: 'Tareas', icon: ClipboardList },
+  { href: '/gastos', label: 'Mercadería', icon: Package },
+  { href: '/inventario', label: 'Stock', icon: Warehouse },
+  { href: '/comprobantes', label: 'Tickets y facturas', icon: FileText },
+  { href: '/bot/telegram', label: 'Telegram', icon: MessageCircle },
 ];
 
 const consultantLinks: NavigationLink[] = [

@@ -40,7 +40,7 @@ export default function InventarioPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'resumen' | 'compra' | 'movimientos' | 'consumo'>('resumen');
 
-  // Registrar compra state
+  // Sumar stock state
   const [compraForm, setCompraForm] = useState({
     insumo_id: '',
     cantidad: '',
@@ -112,7 +112,7 @@ export default function InventarioPage() {
         return;
       }
 
-      toast.success('Compra registrada exitosamente');
+      toast.success('Stock actualizado');
       setCompraForm({ insumo_id: '', cantidad: '', precio_unitario: '', proveedor: '', notas: '' });
       loadResumen();
       loadMovimientos();
@@ -241,7 +241,7 @@ export default function InventarioPage() {
               }`}
             >
               {tab === 'resumen' && 'Stock'}
-              {tab === 'compra' && 'Registrar Compra'}
+              {tab === 'compra' && 'Sumar stock'}
               {tab === 'movimientos' && 'Movimientos'}
               {tab === 'consumo' && 'Consumo'}
             </button>
@@ -308,7 +308,7 @@ export default function InventarioPage() {
             <div className="space-y-4">
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                 <p className="text-sm text-blue-800">
-                  <strong>Importante:</strong> Esta compra actualiza el stock. Para registrar el gasto financiero de mercaderia, usa Gastos - Mercaderia o carga el comprobante.
+                  <strong>Importante:</strong> Stock controla cantidades disponibles. Sumar stock no registra gastos. Para registrar plata gastada en mercadería, usá Gastos → Mercadería o Tickets y facturas.
                 </p>
               </div>
               <form onSubmit={handleRegistrarCompra} className="max-w-md space-y-4">
@@ -390,7 +390,7 @@ export default function InventarioPage() {
                 className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-md font-medium hover:bg-orange-600 disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
-                {compraSaving ? 'Registrando...' : 'Registrar Compra'}
+                {compraSaving ? 'Actualizando...' : 'Actualizar stock'}
               </button>
               </form>
             </div>

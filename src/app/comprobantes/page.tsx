@@ -69,6 +69,21 @@ function estadoClass(estado: string) {
   return 'border-sky-200 bg-sky-50 text-sky-700';
 }
 
+function estadoLabel(estado: string) {
+  const labels: Record<string, string> = {
+    uploaded: 'Pendiente',
+    ready_to_confirm: 'Pendiente',
+    needs_review: 'Pendiente',
+    processing: 'Procesando',
+    applied: 'Cargado',
+    rejected: 'Rechazado',
+    duplicate: 'Duplicado',
+    failed: 'Error',
+  };
+
+  return labels[estado] || estado;
+}
+
 export default function ComprobantesPage() {
   const [data, setData] = useState<ApiResponse>({ comprobantes: [], categorias: [] });
   const [loading, setLoading] = useState(true);
@@ -188,9 +203,9 @@ export default function ComprobantesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Comprobantes</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Tickets y facturas</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Bandeja manual para revisar tickets y facturas recibidos por Telegram.
+            Acá llegan las fotos de tickets y facturas. Revisalas y cargalas como gasto o mercadería.
           </p>
         </div>
         <button
@@ -211,8 +226,8 @@ export default function ComprobantesPage() {
       ) : data.comprobantes.length === 0 ? (
         <div className="rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
           <FileText className="mx-auto h-10 w-10 text-gray-400" />
-          <h2 className="mt-3 text-lg font-semibold text-gray-900">Todavia no hay comprobantes</h2>
-          <p className="mt-1 text-sm text-gray-500">Cuando lleguen imagenes por Telegram van a aparecer aca.</p>
+          <h2 className="mt-3 text-lg font-semibold text-gray-900">Todavía no hay tickets ni facturas</h2>
+          <p className="mt-1 text-sm text-gray-500">Cuando lleguen imágenes por Telegram van a aparecer acá.</p>
         </div>
       ) : (
         <div className="grid gap-4">
@@ -243,7 +258,7 @@ export default function ComprobantesPage() {
                         Comprobante #{comprobante.id}
                       </h2>
                       <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${estadoClass(comprobante.estado)}`}>
-                        {comprobante.estado}
+                        {estadoLabel(comprobante.estado)}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-gray-500">
@@ -272,14 +287,6 @@ export default function ComprobantesPage() {
                     <p className="text-gray-500">Total detectado</p>
                     <p className="font-medium text-gray-900">{comprobante.total ? formatter.format(comprobante.total) : 'Sin cargar'}</p>
                   </div>
-                  <div>
-                    <p className="text-gray-500">Storage path</p>
-                    <p className="break-all font-mono text-xs text-gray-700">{comprobante.storage_path || 'Sin archivo'}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-500">Provider message</p>
-                    <p className="font-medium text-gray-900">{comprobante.provider_message_id || 'Sin ID'}</p>
-                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -290,7 +297,7 @@ export default function ComprobantesPage() {
                     className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Package className="h-4 w-4" />
-                    Cargar como Mercaderia
+                    Cargar como mercadería
                   </button>
                   <button
                     type="button"
@@ -299,15 +306,7 @@ export default function ComprobantesPage() {
                     className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <FileText className="h-4 w-4" />
-                    Cargar gasto general
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === comprobante.id}
-                    onClick={() => updateStatus(comprobante.id, 'uploaded')}
-                    className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Reabrir
+                    Cargar como gasto
                   </button>
                   <button
                     type="button"
@@ -339,7 +338,7 @@ export default function ComprobantesPage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">
-                  {applyType === 'mercaderia' ? 'Cargar como Mercaderia' : 'Cargar gasto general'}
+                  {applyType === 'mercaderia' ? 'Cargar como mercadería' : 'Cargar como gasto'}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">Comprobante #{selectedComprobante.id}</p>
               </div>
