@@ -58,6 +58,11 @@ function nextMonth(mes: string): string {
 
 function fmt(n: number) { return '$' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 }); }
 
+// Canales que ya se alimentan automáticamente desde Ventas (ver lib/sales-income.ts).
+// Se muestran de solo lectura para evitar doble conteo.
+const CANALES_AUTO = ['Ventas en Local', 'Ventas Online'];
+const esCanalAuto = (nombre: string) => CANALES_AUTO.includes(nombre);
+
 export default function IngresosPage() {
   const [mes, setMes] = useState(getCurrentMonth());
   const [categorias, setCategorias] = useState<IngresoCategoria[]>([]);
@@ -87,6 +92,8 @@ export default function IngresosPage() {
   useEffect(() => { loadData(); }, [loadData]);
 
   const updateMonto = (catId: number, value: string) => {
+    const cat = categorias.find(c => c.id === catId);
+    if (cat && esCanalAuto(cat.nombre)) return; // canal automático: no editable
     setCategorias(prev => prev.map(c =>
       c.id === catId ? { ...c, monto: parseFloat(value) || 0 } : c
     ));
@@ -95,6 +102,8 @@ export default function IngresosPage() {
   };
 
   const updateNotas = (catId: number, value: string) => {
+    const cat = categorias.find(c => c.id === catId);
+    if (cat && esCanalAuto(cat.nombre)) return;
     setCategorias(prev => prev.map(c =>
       c.id === catId ? { ...c, notas: value } : c
     ));
@@ -105,12 +114,15 @@ export default function IngresosPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const ingresos = categorias.map(c => ({
-        ingreso_id: c.ingreso_id,
-        ingreso_categoria_id: c.id,
-        monto: c.monto,
-        notas: c.notas,
-      }));
+      // Excluir los canales automáticos: nunca se sobrescriben a mano (los maneja Ventas).
+      const ingresos = categorias
+        .filter(c => !esCanalAuto(c.nombre))
+        .map(c => ({
+          ingreso_id: c.ingreso_id,
+          ingreso_categoria_id: c.id,
+          monto: c.monto,
+          notas: c.notas,
+        }));
       await fetch('/api/ingresos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -174,10 +186,11 @@ export default function IngresosPage() {
       return;
     }
     setCategorias(prevCats => prevCats.map(cat => {
+      if (esCanalAuto(cat.nombre)) return cat; // no copiar canales automáticos
       const prevCat = data.categorias.find((c: IngresoCategoria) => c.id === cat.id);
       return prevCat ? { ...cat, monto: prevCat.monto, notas: prevCat.notas } : cat;
     }));
-    setEditedRows(new Set(categorias.map(c => c.id)));
+    setEditedRows(new Set(categorias.filter(c => !esCanalAuto(c.nombre)).map(c => c.id)));
     setSaved(false);
   };
 
@@ -347,32 +360,46 @@ export default function IngresosPage() {
                 {categorias.map(cat => {
                   const pct = nuevoTotal > 0 ? (cat.monto / nuevoTotal * 100) : 0;
                   const isEdited = editedRows.has(cat.id);
+                  const auto = esCanalAuto(cat.nombre);
                   return (
-                    <tr key={cat.id} className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-green-50' : ''}`}>
+                    <tr key={cat.id} className={`border-t hover:bg-gray-50 ${isEdited ? 'bg-green-50' : ''} ${auto ? 'bg-slate-50' : ''}`}>
                       <td className="px-4 py-3">
                         <span className="text-lg mr-2">{cat.emoji}</span>
                         <span className="font-medium text-gray-900">{cat.nombre}</span>
+                        {auto && (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+                            🔄 Automático desde Ventas
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                        {auto ? (
+                          <div className="text-right text-sm font-semibold text-gray-700 pr-2">{fmt(cat.monto)}</div>
+                        ) : (
+                          <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                            <input
+                              type="number"
+                              value={cat.monto || ''}
+                              onChange={e => updateMonto(cat.id, e.target.value)}
+                              className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
+                              placeholder="0"
+                            />
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {auto ? (
+                          <span className="text-xs text-gray-400">Se calcula solo con tus ventas cargadas.</span>
+                        ) : (
                           <input
-                            type="number"
-                            value={cat.monto || ''}
-                            onChange={e => updateMonto(cat.id, e.target.value)}
-                            className="w-full border rounded-lg pl-7 pr-3 py-1.5 text-sm text-right"
-                            placeholder="0"
+                            type="text"
+                            value={cat.notas}
+                            onChange={e => updateNotas(cat.id, e.target.value)}
+                            className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
+                            placeholder="Notas opcionales..."
                           />
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <input
-                          type="text"
-                          value={cat.notas}
-                          onChange={e => updateNotas(cat.id, e.target.value)}
-                          className="w-full border rounded-lg px-3 py-1.5 text-sm text-gray-600"
-                          placeholder="Notas opcionales..."
-                        />
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         {cat.monto > 0 && (
@@ -385,10 +412,12 @@ export default function IngresosPage() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <button onClick={() => setDeleteConfirm({ id: cat.id, nombre: cat.nombre })}
-                          className="text-gray-300 hover:text-red-500 transition" title="Eliminar canal">
-                          <Trash2 size={16} />
-                        </button>
+                        {!auto && (
+                          <button onClick={() => setDeleteConfirm({ id: cat.id, nombre: cat.nombre })}
+                            className="text-gray-300 hover:text-red-500 transition" title="Eliminar canal">
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
