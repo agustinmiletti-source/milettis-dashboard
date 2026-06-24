@@ -42,6 +42,7 @@ export const CLIENT_DEFAULT_ROUTE = '/cliente';
 
 const clientLinks: NavigationLink[] = [
   { href: '/cliente', label: 'Inicio', icon: Home },
+  { href: '/productos', label: 'Productos', icon: BookOpen },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/gastos', label: 'Mercadería', icon: Package },

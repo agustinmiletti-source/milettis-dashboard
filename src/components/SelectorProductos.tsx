@@ -41,9 +41,23 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
       .catch(() => {});
   }, []);
 
+  const SIN_CATEGORIA_ID = -1;
+
   const getRecetasByCategoria = (categoriaId: number) => {
+    if (categoriaId === SIN_CATEGORIA_ID) {
+      return recetas.filter(r => !r.categoria_id);
+    }
     return recetas.filter(r => r.categoria_id === categoriaId);
   };
+
+  // Incluye una categoría virtual "Sin categoría" si hay productos sin asignar,
+  // para que nunca queden invisibles al cargar una venta.
+  const categoriasParaMostrar: Categoria[] = [
+    ...categorias,
+    ...(recetas.some(r => !r.categoria_id)
+      ? [{ id: SIN_CATEGORIA_ID, nombre: 'Sin categoría', emoji: '📦', orden: 999 }]
+      : []),
+  ];
 
   const filteredRecetas = selectedCategoria
     ? getRecetasByCategoria(selectedCategoria.id).filter(r =>
@@ -112,10 +126,10 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
           </div>
 
           <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">
-            {categorias.length === 0 ? (
+            {categoriasParaMostrar.length === 0 ? (
               <p className="text-slate-500 text-sm text-center py-4 col-span-2">No hay categorías</p>
             ) : (
-              categorias.map(cat => {
+              categoriasParaMostrar.map(cat => {
                 const cantProductos = getRecetasByCategoria(cat.id).length;
                 return (
                   <button

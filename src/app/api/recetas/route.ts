@@ -217,6 +217,49 @@ export async function PUT(req: NextRequest) {
   }
 }
 
+// PATCH: actualización liviana (nombre, precio, categoría) sin tocar
+// ingredientes ni composiciones. Pensado para el módulo simple de Productos.
+export async function PATCH(req: NextRequest) {
+  try {
+    const { supabase, negocioId } = await requireAuth();
+    const body = await req.json();
+
+    if (!body.id) {
+      return NextResponse.json({ error: 'Falta el id del producto' }, { status: 400 });
+    }
+
+    const updates: Record<string, unknown> = {};
+    if (typeof body.nombre === 'string' && body.nombre.trim()) {
+      updates.nombre = body.nombre.trim();
+    }
+    if (body.precio_venta !== undefined) {
+      const precio = Number(body.precio_venta);
+      if (!Number.isFinite(precio) || precio < 0) {
+        return NextResponse.json({ error: 'Precio inválido' }, { status: 400 });
+      }
+      updates.precio_venta = Math.round(precio);
+    }
+    if (body.categoria_id !== undefined) {
+      updates.categoria_id = body.categoria_id || null;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json({ error: 'Nada para actualizar' }, { status: 400 });
+    }
+
+    const { error } = await supabase
+      .from('recetas')
+      .update(updates)
+      .eq('id', body.id)
+      .eq('negocio_id', negocioId);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   try {
     const { supabase, negocioId } = await requireAuth();
