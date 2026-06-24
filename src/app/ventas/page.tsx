@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, ShoppingCart, TrendingUp, DollarSign } from 'lucide-react';
+import { Plus, Pencil, Trash2, ShoppingCart, TrendingUp, DollarSign, Printer } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { VentaSchema } from '@/lib/validation';
@@ -10,6 +10,8 @@ import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
 import { VentaForm } from '@/components/VentaForm';
 import { ResumenVentas } from '@/components/ResumenVentas';
+import { printTicketHTML } from '@/lib/print-ticket';
+import { generarComprobanteHTML } from '@/lib/ticket-generator';
 
 interface Venta {
   id: number;
@@ -63,7 +65,31 @@ export default function VentasPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Venta | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; fecha: string } | null>(null);
+  const [negocioNombre, setNegocioNombre] = useState('Milettis');
   const { validate } = useFormValidation(VentaSchema);
+
+  useEffect(() => {
+    fetch('/api/negocio')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d?.nombre) setNegocioNombre(d.nombre); })
+      .catch(() => {});
+  }, []);
+
+  function reimprimirTicket(v: Venta) {
+    printTicketHTML(generarComprobanteHTML({
+      items: v.items.map(i => ({
+        nombre: i.nombre,
+        cantidad: i.cantidad,
+        precio_unitario: i.precio_unitario,
+        subtotal: i.subtotal ?? i.cantidad * i.precio_unitario,
+      })),
+      total: v.monto_total,
+      negocio: negocioNombre,
+      subtitulo: 'Mostrador',
+      metodoPago: v.metodo_pago,
+      descuento: v.descuento_monto || 0,
+    }));
+  }
 
   const loadVentas = useCallback(async () => {
     setLoading(true);
@@ -372,6 +398,13 @@ export default function VentasPage() {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex gap-2">
+                        <button
+                          onClick={() => reimprimirTicket(v)}
+                          className="text-slate-600 hover:text-slate-900 transition"
+                          title="Reimprimir ticket"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => handleEditOpen(v)}
                           className="text-blue-600 hover:text-blue-800 transition"
