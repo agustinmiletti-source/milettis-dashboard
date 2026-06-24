@@ -2,13 +2,10 @@ import {
   BarChart2,
   BarChart3,
   BookOpen,
-  BriefcaseBusiness,
   ClipboardList,
   FileText,
   FlaskConical,
   Home,
-  MessageCircle,
-  NotebookText,
   Package,
   ShoppingCart,
   TrendingUp,
@@ -40,32 +37,20 @@ export const ADVANCED_ROUTE_PREFIXES = [
 
 export const CLIENT_DEFAULT_ROUTE = '/cliente';
 
-const clientLinks: NavigationLink[] = [
+// Menú único del sistema (un solo negocio, sin distinción de roles).
+const appLinks: NavigationLink[] = [
   { href: '/cliente', label: 'Inicio', icon: Home },
+  { href: '/', label: 'Dashboard', icon: BarChart3 },
   { href: '/productos', label: 'Productos', icon: BookOpen },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
-  { href: '/gastos', label: 'Gastos', icon: Wallet },
-  { href: '/gastos', label: 'Mercadería', icon: Package },
-  { href: '/inventario', label: 'Stock', icon: Warehouse },
-  { href: '/comprobantes', label: 'Tickets y facturas', icon: FileText },
-  { href: '/bot/telegram', label: 'Telegram', icon: MessageCircle },
-];
-
-const consultantLinks: NavigationLink[] = [
-  { href: '/agency', label: 'Agency', icon: BriefcaseBusiness },
-  { href: '/', label: 'Dashboard', icon: BarChart3 },
   { href: '/ingresos', label: 'Ingresos', icon: TrendingUp },
   { href: '/gastos', label: 'Gastos', icon: Wallet },
-  { href: '/inventario', label: 'Inventario', icon: Package },
   { href: '/insumos', label: 'Insumos', icon: Package },
-  { href: '/recetas', label: 'Recetas', icon: BookOpen },
+  { href: '/inventario', label: 'Stock', icon: Warehouse },
+  { href: '/recetas', label: 'Recetas', icon: ClipboardList },
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/resumen', label: 'Resumen', icon: BarChart2 },
   { href: '/reportes', label: 'Reportes', icon: FileText },
-  { href: '/comprobantes', label: 'Comprobantes', icon: FileText },
-  { href: '/bot/telegram', label: 'Bot Telegram', icon: MessageCircle },
-  { href: '/tareas', label: 'Tareas', icon: ClipboardList },
-  { href: '/notas', label: 'Notas internas', icon: NotebookText },
 ];
 
 export function isConsultantRole(role?: string | null) {
@@ -76,8 +61,8 @@ export function isClientRole(role?: string | null) {
   return CLIENT_ROLES.includes(role as NegocioRole);
 }
 
-export function getNavigationLinks(role?: string | null) {
-  return isConsultantRole(role) ? consultantLinks : clientLinks;
+export function getNavigationLinks(_role?: string | null) {
+  return appLinks;
 }
 
 export function isAdvancedRoute(pathname: string) {

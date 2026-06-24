@@ -127,7 +127,6 @@ export default function ClientePage() {
         <QuickAction href="/ventas" icon={<ShoppingCart size={20} />} label="Cargar venta" helper="Registrá cuánto vendiste." />
         <QuickAction href="/gastos" icon={<Wallet size={20} />} label="Cargar gasto" helper="Registrá gastos generales como luz, gas, alquiler, sueldos, seguros o servicios." />
         <QuickAction href="/gastos" icon={<Package size={20} />} label="Cargar mercadería" helper="Registrá cuánto gastaste en carnicería, verdulería, lácteos, supermercado, envases u otros proveedores." />
-        <QuickAction href="/comprobantes" icon={<ClipboardList size={20} />} label="Tickets y facturas" helper="Revisá fotos enviadas por Telegram y cargalas como gasto o mercadería." />
         <QuickAction href="/inventario" icon={<Warehouse size={20} />} label="Actualizar stock" helper="Controlá cantidades disponibles. Esto no registra dinero gastado." />
       </section>
 

@@ -39,9 +39,9 @@ export default function ResetPasswordPage() {
     setDone(true);
     setLoading(false);
 
-    // Redirect to dashboard after 2 seconds
+    // Redirect to home after 2 seconds
     setTimeout(() => {
-      router.push('/');
+      router.push('/cliente');
       router.refresh();
     }, 2000);
   }

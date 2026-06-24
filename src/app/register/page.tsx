@@ -88,7 +88,7 @@ export default function RegisterPage() {
     // Step 4: Done!
     setStep(3);
     await new Promise(r => setTimeout(r, 500));
-    router.push('/');
+    router.push('/cliente');
     router.refresh();
   }
 
