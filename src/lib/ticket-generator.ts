@@ -173,6 +173,67 @@ ${precioLinea}
   return html;
 }
 
+interface ComprobanteParams {
+  items: ItemTicket[];
+  total: number;
+  negocio?: string;
+  subtitulo?: string;     // ej: "Mostrador", "Pedido online", "Mesa #3"
+  metodoPago?: string;
+  descuento?: number;     // monto del descuento (no porcentaje)
+}
+
+/**
+ * Genera el HTML de un comprobante/ticket de compra para el cliente (80mm).
+ * Sirve tanto para ventas de mostrador como para mesas.
+ */
+export function generarComprobanteHTML(p: ComprobanteParams): string {
+  const { items, total, negocio = 'Milettis', subtitulo, metodoPago, descuento = 0 } = p;
+  const ahora = new Date();
+  const fecha = ahora.toLocaleDateString('es-AR');
+  const hora = ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  const money = (v: number) => `$${Math.floor(v).toLocaleString('es-AR')}`;
+  const subtotal = items.reduce((s, i) => s + i.subtotal, 0);
+
+  const filas = items.map(item => {
+    const linea1 = `${item.cantidad} x ${item.nombre}`;
+    const linea2 = `<span>${money(item.precio_unitario)} c/u</span><span>${money(item.subtotal)}</span>`;
+    return `<div class="item"><div class="iname">${linea1}</div><div class="irow">${linea2}</div></div>`;
+  }).join('');
+
+  return `<!doctype html>
+  <html><head><meta charset="UTF-8">
+  <style>
+    @page { size: 80mm auto; margin: 0; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Courier New', monospace; width: 80mm; padding: 4mm; color: #000; font-size: 12px; }
+    .center { text-align: center; }
+    .name { font-size: 18px; font-weight: bold; }
+    .muted { font-size: 10px; }
+    .sep { border-top: 1px dashed #000; margin: 6px 0; }
+    .item { margin: 4px 0; }
+    .iname { font-weight: bold; }
+    .irow { display: flex; justify-content: space-between; font-size: 11px; }
+    .row { display: flex; justify-content: space-between; margin: 2px 0; }
+    .total { display: flex; justify-content: space-between; font-size: 16px; font-weight: bold; margin-top: 4px; }
+    .footer { text-align: center; font-size: 10px; margin-top: 10px; }
+  </style></head>
+  <body>
+    <div class="center">
+      <div class="name">${negocio}</div>
+      ${subtitulo ? `<div class="muted">${subtitulo}</div>` : ''}
+      <div class="muted">${fecha} ${hora}</div>
+    </div>
+    <div class="sep"></div>
+    ${filas}
+    <div class="sep"></div>
+    ${descuento > 0 ? `<div class="row"><span>Subtotal</span><span>${money(subtotal)}</span></div>
+    <div class="row"><span>Descuento</span><span>-${money(descuento)}</span></div>` : ''}
+    <div class="total"><span>TOTAL</span><span>${money(total)}</span></div>
+    ${metodoPago ? `<div class="row"><span>Pago</span><span>${metodoPago}</span></div>` : ''}
+    <div class="footer">¡Gracias por su compra!</div>
+  </body></html>`;
+}
+
 /**
  * Genera texto plano para impresoras que solo aceptan texto
  */

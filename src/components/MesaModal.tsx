@@ -5,7 +5,7 @@ import { X, Plus, Trash2, Eye, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 import { SelectorProductos } from './SelectorProductos';
 import { PreviewTicket } from './PreviewTicket';
-import { generarTicketHTML } from '@/lib/ticket-generator';
+import { generarComprobanteHTML } from '@/lib/ticket-generator';
 
 interface Receta {
   id: number;
@@ -173,12 +173,11 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
     }
   };
 
-  const ticketHTML = generarTicketHTML(
-    { numero: mesa.numero, fecha_abierta: mesa.fecha_abierta },
+  const ticketHTML = generarComprobanteHTML({
     items,
     total,
-    'OpsBite'
-  );
+    subtitulo: `Mesa #${mesa.numero}`,
+  });
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">

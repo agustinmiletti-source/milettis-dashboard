@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { VentaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { SelectorProductos } from '@/components/SelectorProductos';
+import { printTicketHTML } from '@/lib/print-ticket';
+import { generarComprobanteHTML } from '@/lib/ticket-generator';
 
 interface Receta {
   id: number;
@@ -61,6 +63,8 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
   const [notas, setNotas] = useState(venta?.notas || '');
   const [saving, setSaving] = useState(false);
   const [montoEntregado, setMontoEntregado] = useState<number | ''>('');
+  const [negocioNombre, setNegocioNombre] = useState('Milettis');
+  const [imprimirTicket, setImprimirTicket] = useState(true);
   const { errors, validate } = useFormValidation(VentaSchema);
 
   const totalVenta = items.reduce((sum, item) => sum + item.cantidad * item.precio_unitario, 0);
@@ -74,6 +78,11 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
     fetch('/api/recetas')
       .then(r => r.ok ? r.json() : [])
       .then(data => setRecetas(data.recetas || data || []))
+      .catch(() => {});
+    // Nombre del negocio para el encabezado del ticket
+    fetch('/api/negocio')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d?.nombre) setNegocioNombre(d.nombre); })
       .catch(() => {});
   }, []);
 
@@ -135,6 +144,27 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
           toast.error(data.error || 'Error al guardar venta');
         }
         return;
+      }
+
+      // Al crear una venta, imprimir el ticket para el cliente (browser print → 3nstar)
+      if (!isEdit && imprimirTicket) {
+        try {
+          printTicketHTML(generarComprobanteHTML({
+            items: items.map(it => ({
+              nombre: it.nombre,
+              cantidad: it.cantidad,
+              precio_unitario: it.precio_unitario,
+              subtotal: it.cantidad * it.precio_unitario,
+            })),
+            total: totalFinal,
+            negocio: negocioNombre,
+            subtitulo: canal === 'online' ? 'Pedido online' : 'Mostrador',
+            metodoPago: metodo_pago,
+            descuento: descuentoMonto,
+          }));
+        } catch {
+          // No bloquear la venta si la impresión falla
+        }
       }
 
       onSave();
@@ -411,20 +441,33 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
         </div>
 
         {/* Footer */}
-        <div className="flex gap-3 p-6 border-t border-slate-200 bg-slate-50">
-          <button
-            onClick={onCancel}
-            className="flex-1 px-4 py-2 border border-slate-300 rounded-md text-slate-700 font-medium hover:bg-slate-100"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="flex-1 px-4 py-2 bg-orange-500 text-white rounded-md font-medium hover:bg-orange-600 disabled:opacity-50"
-          >
-            {saving ? 'Guardando...' : venta ? 'Actualizar' : 'Crear Venta'}
-          </button>
+        <div className="p-6 border-t border-slate-200 bg-slate-50 space-y-3">
+          {!venta && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={imprimirTicket}
+                onChange={e => setImprimirTicket(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              🖨️ Imprimir ticket al crear la venta
+            </label>
+          )}
+          <div className="flex gap-3">
+            <button
+              onClick={onCancel}
+              className="flex-1 px-4 py-2 border border-slate-300 rounded-md text-slate-700 font-medium hover:bg-slate-100"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="flex-1 px-4 py-2 bg-orange-500 text-white rounded-md font-medium hover:bg-orange-600 disabled:opacity-50"
+            >
+              {saving ? 'Guardando...' : venta ? 'Actualizar' : 'Crear Venta'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
