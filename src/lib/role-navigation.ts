@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Calculator,
   ClipboardList,
   FlaskConical,
   Home,
@@ -26,6 +27,7 @@ export const CLIENT_ROLES: NegocioRole[] = ['owner', 'staff'];
 const appLinks: NavigationLink[] = [
   { href: '/cliente', label: 'Inicio', icon: Home },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
+  { href: '/caja', label: 'Caja', icon: Calculator },
   { href: '/recetas', label: 'Recetas y Costos', icon: ClipboardList },
   { href: '/inventario', label: 'Stock', icon: Warehouse },
   { href: '/gastos', label: 'Gastos', icon: Wallet },

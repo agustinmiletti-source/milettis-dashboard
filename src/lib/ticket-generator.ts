@@ -235,6 +235,59 @@ export function generarComprobanteHTML(p: ComprobanteParams): string {
 }
 
 /**
+ * Genera el HTML del ticket de cierre de caja (arqueo) para 80mm.
+ */
+export function generarCierreCajaHTML(p: {
+  negocio?: string;
+  fecha: string;
+  fondoInicial: number;
+  ventasEfectivo: number;
+  retiros: number;
+  esperado: number;
+  contado: number;
+  diferencia: number;
+  totalVentas: number;
+}): string {
+  const { negocio = 'Milettis', fecha, fondoInicial, ventasEfectivo, retiros, esperado, contado, diferencia, totalVentas } = p;
+  const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  const money = (v: number) => `$${Math.round(v).toLocaleString('es-AR')}`;
+  const difLabel = diferencia === 0 ? 'OK (coincide)' : diferencia > 0 ? `SOBRA ${money(diferencia)}` : `FALTA ${money(Math.abs(diferencia))}`;
+
+  return `<!doctype html>
+  <html><head><meta charset="UTF-8">
+  <style>
+    @page { size: 80mm auto; margin: 0; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Courier New', monospace; width: 80mm; padding: 4mm; color: #000; font-size: 12px; }
+    .center { text-align: center; }
+    .name { font-size: 18px; font-weight: bold; }
+    .muted { font-size: 10px; }
+    .sep { border-top: 1px dashed #000; margin: 6px 0; }
+    .row { display: flex; justify-content: space-between; margin: 2px 0; }
+    .big { display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; margin-top: 4px; }
+    .footer { text-align: center; font-size: 10px; margin-top: 10px; }
+  </style></head>
+  <body>
+    <div class="center">
+      <div class="name">${negocio}</div>
+      <div class="muted">CIERRE DE CAJA</div>
+      <div class="muted">${fecha} ${hora}</div>
+    </div>
+    <div class="sep"></div>
+    <div class="row"><span>Fondo inicial</span><span>${money(fondoInicial)}</span></div>
+    <div class="row"><span>Ventas en efectivo</span><span>${money(ventasEfectivo)}</span></div>
+    <div class="row"><span>Retiros</span><span>-${money(retiros)}</span></div>
+    <div class="sep"></div>
+    <div class="row"><span>Efectivo esperado</span><span>${money(esperado)}</span></div>
+    <div class="row"><span>Efectivo contado</span><span>${money(contado)}</span></div>
+    <div class="big"><span>Diferencia</span><span>${difLabel}</span></div>
+    <div class="sep"></div>
+    <div class="row muted"><span>Total ventas del día</span><span>${money(totalVentas)}</span></div>
+    <div class="footer">Cierre registrado</div>
+  </body></html>`;
+}
+
+/**
  * Genera texto plano para impresoras que solo aceptan texto
  */
 export function generarTicketTexto(
