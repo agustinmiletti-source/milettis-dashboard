@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed, Package } from 'lucide-react';
 import { toast } from 'sonner';
 import { RecetaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { EmptyState } from '@/components/EmptyState';
+import { MercaderiaTab } from '@/components/MercaderiaTab';
 
 interface Ingrediente {
   id: number; insumo_id: number; cantidad: number; unidad: string;
@@ -49,6 +50,7 @@ export default function RecetasPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const [loadingMenu, setLoadingMenu] = useState(false);
   const { errors, validate } = useFormValidation(RecetaSchema);
+  const [tab, setTab] = useState<'productos' | 'mercaderia'>('productos');
 
   const loadMenuCafe = useCallback(async () => {
     setLoadingMenu(true);
@@ -179,17 +181,45 @@ export default function RecetasPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Recetas y Costos</h1>
-          <p className="text-gray-500 text-sm">{recetas.length} recetas cargadas</p>
+          <p className="text-gray-500 text-sm">
+            {tab === 'productos' ? `${recetas.length} productos cargados` : 'Precios de tu mercadería'}
+          </p>
         </div>
-        <div className="flex gap-2">
-          <button onClick={loadMenuCafe} disabled={loadingMenu} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed">
-            {loadingMenu ? '⏳ Cargando...' : '🍰 Cargar Menú Café'}
-          </button>
-          <button onClick={startAdd} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 text-sm font-medium">
-            <Plus size={16} /> Nueva Receta
-          </button>
-        </div>
+        {tab === 'productos' && (
+          <div className="flex gap-2">
+            <button onClick={loadMenuCafe} disabled={loadingMenu} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+              {loadingMenu ? '⏳ Cargando...' : '🍰 Cargar Menú Café'}
+            </button>
+            <button onClick={startAdd} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 text-sm font-medium">
+              <Plus size={16} /> Nueva Receta
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Pestañas: Productos (recetas + costos) y Mercadería (insumos + precios) */}
+      <div className="flex gap-1 border-b border-gray-200">
+        <button
+          onClick={() => setTab('productos')}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition ${
+            tab === 'productos' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+          }`}
+        >
+          <UtensilsCrossed size={16} /> Productos
+        </button>
+        <button
+          onClick={() => setTab('mercaderia')}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition ${
+            tab === 'mercaderia' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+          }`}
+        >
+          <Package size={16} /> Mercadería
+        </button>
+      </div>
+
+      {tab === 'mercaderia' && <MercaderiaTab onChanged={load} />}
+
+      {tab === 'productos' && (<>
 
       {/* Delete confirmation dialog */}
       {deleteConfirm !== null && (
@@ -774,6 +804,7 @@ export default function RecetasPage() {
           )}
         </div>
       )}
+      </>)}
     </div>
   );
 }

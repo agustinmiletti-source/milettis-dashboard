@@ -1,12 +1,8 @@
 import {
-  BarChart2,
   BarChart3,
-  BookOpen,
   ClipboardList,
-  FileText,
   FlaskConical,
   Home,
-  Package,
   ShoppingCart,
   TrendingUp,
   Wallet,
@@ -42,17 +38,13 @@ export const CLIENT_DEFAULT_ROUTE = '/cliente';
 // Arriba lo operativo (libre para empleados); abajo lo financiero (locked => PIN).
 const appLinks: NavigationLink[] = [
   { href: '/cliente', label: 'Inicio', icon: Home },
-  { href: '/productos', label: 'Productos', icon: BookOpen },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
-  { href: '/gastos', label: 'Gastos', icon: Wallet },
-  { href: '/insumos', label: 'Insumos', icon: Package },
+  { href: '/recetas', label: 'Recetas y Costos', icon: ClipboardList },
   { href: '/inventario', label: 'Stock', icon: Warehouse },
-  { href: '/recetas', label: 'Recetas y costos', icon: ClipboardList },
+  { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/', label: 'Dashboard', icon: BarChart3, locked: true },
   { href: '/ingresos', label: 'Ingresos', icon: TrendingUp, locked: true },
-  { href: '/resumen', label: 'Resumen', icon: BarChart2, locked: true },
-  { href: '/reportes', label: 'Reportes', icon: FileText, locked: true },
 ];
 
 export function isConsultantRole(role?: string | null) {

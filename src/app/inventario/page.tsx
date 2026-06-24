@@ -172,11 +172,11 @@ export default function InventarioPage() {
         </div>
         <div className="flex items-center gap-3">
           <Link
-            href="/insumos"
+            href="/recetas"
             className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
           >
             <Plus className="h-4 w-4" />
-            Crear insumo
+            Gestionar mercadería
           </Link>
           <Package className="w-10 h-10 text-orange-500" />
         </div>
