@@ -21,19 +21,6 @@ export type NavigationLink = {
 export const CONSULTANT_ROLES: NegocioRole[] = ['consultant', 'analyst', 'admin'];
 export const CLIENT_ROLES: NegocioRole[] = ['owner', 'staff'];
 
-export const ADVANCED_ROUTE_PREFIXES = [
-  '/',
-  '/agency',
-  '/analytics',
-  '/mezclas',
-  '/recetas',
-  '/resumen',
-  '/reportes',
-  '/notas',
-];
-
-export const CLIENT_DEFAULT_ROUTE = '/cliente';
-
 // Menú único del sistema (un solo negocio, sin distinción de roles).
 // Arriba lo operativo (libre para empleados); abajo lo financiero (locked => PIN).
 const appLinks: NavigationLink[] = [
@@ -57,10 +44,4 @@ export function isClientRole(role?: string | null) {
 
 export function getNavigationLinks(_role?: string | null) {
   return appLinks;
-}
-
-export function isAdvancedRoute(pathname: string) {
-  return ADVANCED_ROUTE_PREFIXES.some(prefix => (
-    prefix === '/' ? pathname === '/' : pathname === prefix || pathname.startsWith(`${prefix}/`)
-  ));
 }

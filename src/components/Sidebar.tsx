@@ -5,7 +5,6 @@ import { Menu, X, LogOut, Pencil, Check, Lock } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { getNavigationLinks } from '@/lib/role-navigation';
-import { NegocioSwitcher } from './NegocioSwitcher';
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -91,7 +90,6 @@ export function Sidebar() {
               </button>
             </div>
           )}
-          <NegocioSwitcher />
         </div>
         <nav className="p-4 space-y-2 flex-1 overflow-y-auto">
           {links.map(({ href, label, icon: Icon, locked }) => {
