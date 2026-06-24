@@ -10,7 +10,6 @@ import {
   Package,
   PlusCircle,
   ShoppingCart,
-  TrendingUp,
   Wallet,
   Warehouse,
 } from 'lucide-react';
@@ -44,10 +43,6 @@ const MESES_NOMBRE: Record<string, string> = {
   '11': 'Noviembre',
   '12': 'Diciembre',
 };
-
-function fmt(n: number) {
-  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
-}
 
 function formatMes(mes?: string) {
   if (!mes) return '';
@@ -130,10 +125,9 @@ export default function ClientePage() {
         <QuickAction href="/inventario" icon={<Warehouse size={20} />} label="Actualizar stock" helper="Controlá cantidades disponibles. Esto no registra dinero gastado." />
       </section>
 
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatusCard label="Ventas cargadas del mes" value={fmt(resumen?.ventasMes || 0)} icon={<TrendingUp size={20} />} />
-        <StatusCard label="Gastos cargados del mes" value={fmt(resumen?.gastosMes || 0)} icon={<Wallet size={20} />} />
-        <StatusCard label="Mercadería cargada del mes" value={fmt(resumen?.mercaderiaMes || 0)} icon={<Package size={20} />} />
+      {/* Los montos del mes (ventas, gastos, márgenes) viven en el Dashboard,
+          protegidos por el PIN del dueño. El Inicio queda solo operativo. */}
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <StatusCard
           label="Última actividad registrada"
           value={resumen?.ultimaActividad ? formatActivity(resumen.ultimaActividad.date) : 'Sin actividad'}

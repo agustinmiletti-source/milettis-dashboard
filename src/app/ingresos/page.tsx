@@ -210,7 +210,7 @@ export default function IngresosPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Ingresos</h1>
-          <p className="text-gray-500 text-sm mt-1">Registrá los ingresos de cada mes por canal de venta</p>
+          <p className="text-gray-500 text-sm mt-1">Cargá acá los ingresos de delivery y otros canales que no pasan por el mostrador.</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setMes(prevMonth(mes))} className="p-2 hover:bg-gray-100 rounded-lg">
@@ -222,6 +222,12 @@ export default function IngresosPage() {
             <ChevronRight size={20} className={mes >= getCurrentMonth() ? 'text-gray-300' : ''} />
           </button>
         </div>
+      </div>
+
+      {/* Aviso para evitar doble conteo con las ventas de mostrador */}
+      <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        💡 Las ventas de mostrador ya se suman solas desde <strong>Ventas</strong>. Acá cargá únicamente
+        delivery (PedidosYa, Rappi) u otros ingresos, para no contar dos veces lo mismo.
       </div>
 
       {/* Summary Cards */}

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X, LogOut, Pencil, Check } from 'lucide-react';
+import { Menu, X, LogOut, Pencil, Check, Lock } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { getNavigationLinks } from '@/lib/role-navigation';
@@ -94,7 +94,7 @@ export function Sidebar() {
           <NegocioSwitcher />
         </div>
         <nav className="p-4 space-y-2 flex-1 overflow-y-auto">
-          {links.map(({ href, label, icon: Icon }) => {
+          {links.map(({ href, label, icon: Icon, locked }) => {
             const active = pathname === href;
             return (
               <Link
@@ -109,6 +109,7 @@ export function Sidebar() {
               >
                 <Icon size={20} />
                 <span className="flex-1">{label}</span>
+                {locked && <Lock size={14} className="text-gray-400" />}
               </Link>
             );
           })}

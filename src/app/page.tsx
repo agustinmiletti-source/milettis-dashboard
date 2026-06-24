@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend } from 'recharts';
 import { AlertTriangle, Package, FlaskConical, BookOpen, TrendingUp, TrendingDown, DollarSign, Wallet, ArrowUpDown, Users } from 'lucide-react';
 import { Onboarding } from '@/components/Onboarding';
+import { FinanceGate } from '@/components/FinanceGate';
 
 interface DashboardData {
   sinPrecio: { nombre: string; updated_at: string }[];
@@ -51,6 +52,14 @@ const PERIODOS = [
 ];
 
 export default function DashboardPage() {
+  return (
+    <FinanceGate>
+      <DashboardInner />
+    </FinanceGate>
+  );
+}
+
+function DashboardInner() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [finanzas, setFinanzas] = useState<FinanzasData | null>(null);
