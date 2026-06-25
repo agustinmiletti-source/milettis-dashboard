@@ -10,7 +10,6 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
-import type { NegocioRole } from './permissions';
 
 export type NavigationLink = {
   href: string;
@@ -18,9 +17,6 @@ export type NavigationLink = {
   icon: LucideIcon;
   locked?: boolean; // Requiere PIN del dueño (pantallas con números).
 };
-
-export const CONSULTANT_ROLES: NegocioRole[] = ['consultant', 'analyst', 'admin'];
-export const CLIENT_ROLES: NegocioRole[] = ['owner', 'staff'];
 
 // Menú único del sistema (un solo negocio, sin distinción de roles).
 // Arriba lo operativo (libre para empleados); abajo lo financiero (locked => PIN).
@@ -35,14 +31,6 @@ const appLinks: NavigationLink[] = [
   { href: '/', label: 'Dashboard', icon: BarChart3, locked: true },
   { href: '/ingresos', label: 'Ingresos', icon: TrendingUp, locked: true },
 ];
-
-export function isConsultantRole(role?: string | null) {
-  return CONSULTANT_ROLES.includes(role as NegocioRole);
-}
-
-export function isClientRole(role?: string | null) {
-  return CLIENT_ROLES.includes(role as NegocioRole);
-}
 
 export function getNavigationLinks(_role?: string | null) {
   return appLinks;
