@@ -20,7 +20,10 @@ export async function GET(req: NextRequest) {
       const monto = categoryGastos.reduce((sum, g) => sum + (g.monto || 0), 0);
       const notas = categoryGastos.map(g => g.notas).filter(Boolean).join(', ');
       const hasMultiple = categoryGastos.length > 1;
-      return { ...cat, gasto_id: categoryGastos[0]?.id || null, monto, notas, hasMultiple, gastoCount: categoryGastos.length };
+      const entradas = categoryGastos
+        .map(g => ({ id: g.id, monto: g.monto || 0, fecha: g.fecha || null, notas: g.notas || '' }))
+        .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+      return { ...cat, gasto_id: categoryGastos[0]?.id || null, monto, notas, hasMultiple, gastoCount: categoryGastos.length, entradas };
     });
 
     const totalMes = result.reduce((sum, g) => sum + g.monto, 0);
@@ -38,6 +41,57 @@ export async function POST(req: NextRequest) {
   try {
     const { supabase, negocioId } = await requireAuth();
     const body = await req.json();
+
+    // Formato nuevo: una entrada con fecha. Permite escribir el tipo (crea la
+    // categoría si no existe) o pasar gasto_categoria_id.
+    if (body.fecha && body.monto && (body.categoria_nombre || body.gasto_categoria_id)) {
+      let categoriaId: number | undefined = body.gasto_categoria_id;
+
+      if (!categoriaId && body.categoria_nombre) {
+        const nombre = String(body.categoria_nombre).trim();
+        const { data: existentes } = await supabase
+          .from('gastos_categorias')
+          .select('id')
+          .eq('negocio_id', negocioId)
+          .ilike('nombre', nombre)
+          .limit(1);
+        if (existentes && existentes.length) {
+          categoriaId = existentes[0].id;
+        } else {
+          const { data: maxOrden } = await supabase
+            .from('gastos_categorias')
+            .select('orden')
+            .eq('negocio_id', negocioId)
+            .order('orden', { ascending: false })
+            .limit(1);
+          const orden = (maxOrden?.[0]?.orden || 0) + 1;
+          const { data: creada, error: ce } = await supabase
+            .from('gastos_categorias')
+            .insert({ nombre, emoji: '📋', orden, negocio_id: negocioId })
+            .select('id')
+            .single();
+          if (ce) return NextResponse.json({ error: ce.message }, { status: 500 });
+          categoriaId = creada.id;
+        }
+      }
+
+      const fecha = String(body.fecha);
+      const mes = fecha.substring(0, 7);
+      const { data, error } = await supabase
+        .from('gastos_mensuales')
+        .insert({
+          negocio_id: negocioId,
+          mes,
+          fecha,
+          gasto_categoria_id: categoriaId,
+          monto: Math.round(Number(body.monto)) || 0,
+          notas: body.notas || '',
+        })
+        .select()
+        .single();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true, gasto: data });
+    }
 
     // Check if it's a batch update (old format) or single gasto (new format)
     if (body.mes && body.gastos && Array.isArray(body.gastos)) {
