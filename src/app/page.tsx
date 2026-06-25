@@ -68,6 +68,9 @@ function DashboardInner() {
   const [ventasPorHora, setVentasPorHora] = useState<any[]>([]);
   const [periodoVentas, setPeriodoVentas] = useState('diario');
   const [mesas, setMesas] = useState<Mesa[]>([]);
+  const [hoy, setHoy] = useState<{ total: number; cantidad: number; porMetodo: Record<string, number> } | null>(null);
+  const [cajaInfo, setCajaInfo] = useState<{ abierta: boolean; esperado: number } | null>(null);
+  const [topProductos, setTopProductos] = useState<{ nombre: string; unidades: number; ingresos: number }[]>([]);
 
   useEffect(() => {
     fetch('/api/onboarding')
@@ -115,6 +118,55 @@ function DashboardInner() {
       .catch(() => setVentasPorHora([]));
   }, [periodoVentas]);
 
+  // Resumen de hoy (ventas del día + por método) y estado de caja
+  useEffect(() => {
+    fetch('/api/ventas?filtro=hoy')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return;
+        const vs = d.ventas || [];
+        const porMetodo: Record<string, number> = {};
+        let total = 0;
+        vs.forEach((v: any) => {
+          total += v.monto_total || 0;
+          const m = v.metodo_pago || 'Sin especificar';
+          porMetodo[m] = (porMetodo[m] || 0) + (v.monto_total || 0);
+        });
+        setHoy({ total, cantidad: vs.length, porMetodo });
+      })
+      .catch(() => {});
+    fetch('/api/caja')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return;
+        const ca = d.cajaAbierta;
+        setCajaInfo({ abierta: !!ca, esperado: ca ? (Number(ca.fondo_inicial) + (d.ventasEfectivo || 0)) : 0 });
+      })
+      .catch(() => {});
+  }, []);
+
+  // Productos más vendidos del mes (agregado desde las ventas)
+  useEffect(() => {
+    fetch('/api/ventas?filtro=mes')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return;
+        const map = new Map<string, { unidades: number; ingresos: number }>();
+        (d.ventas || []).forEach((v: any) => (v.items || []).forEach((it: any) => {
+          const cur = map.get(it.nombre) || { unidades: 0, ingresos: 0 };
+          cur.unidades += it.cantidad || 0;
+          cur.ingresos += (it.subtotal ?? (it.cantidad * it.precio_unitario)) || 0;
+          map.set(it.nombre, cur);
+        }));
+        const arr = Array.from(map.entries())
+          .map(([nombre, v]) => ({ nombre, ...v }))
+          .sort((a, b) => b.unidades - a.unidades)
+          .slice(0, 8);
+        setTopProductos(arr);
+      })
+      .catch(() => {});
+  }, []);
+
   if (!data) return <div className="flex items-center justify-center h-96"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-600" /></div>;
 
   const recetasConVenta = recetas.filter(r => r.precio_venta > 0);
@@ -157,6 +209,30 @@ function DashboardInner() {
               {p.label}
             </button>
           ))}
+        </div>
+      </div>
+
+      {/* Resumen de hoy */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm text-gray-500">Ventas de hoy</p>
+            <p className="text-3xl font-bold text-gray-900">{fmt(hoy?.total || 0)}</p>
+            <p className="text-xs text-gray-400">{hoy?.cantidad || 0} venta{(hoy?.cantidad || 0) === 1 ? '' : 's'}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {hoy && Object.entries(hoy.porMetodo).sort(([, a], [, b]) => b - a).map(([m, v]) => (
+              <div key={m} className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-center">
+                <p className="text-[11px] text-gray-500">{m}</p>
+                <p className="text-sm font-semibold text-gray-800">{fmt(v)}</p>
+              </div>
+            ))}
+          </div>
+          <a href="/caja" className="rounded-lg border border-gray-200 px-4 py-2 text-sm hover:bg-gray-50">
+            {cajaInfo?.abierta
+              ? <span className="text-gray-700">Caja abierta · esperado <strong>{fmt(cajaInfo.esperado)}</strong></span>
+              : <span className="text-amber-700">Caja sin abrir →</span>}
+          </a>
         </div>
       </div>
 
@@ -267,6 +343,32 @@ function DashboardInner() {
           </div>
         )}
       </div>
+
+      {/* Productos más vendidos */}
+      {topProductos.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-5">
+          <h3 className="font-semibold text-gray-900 mb-4">Productos más vendidos (este mes)</h3>
+          <div className="space-y-2">
+            {topProductos.map((p, i) => {
+              const max = topProductos[0]?.unidades || 1;
+              return (
+                <div key={p.nombre} className="flex items-center gap-3">
+                  <span className="w-5 text-sm text-gray-400">{i + 1}</span>
+                  <div className="flex-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="font-medium text-gray-800">{p.nombre}</span>
+                      <span className="text-gray-500">{p.unidades} u · {fmt(p.ingresos)}</span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-gray-100">
+                      <div className="h-2 rounded-full bg-amber-500" style={{ width: `${Math.round((p.unidades / max) * 100)}%` }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Category distribution pies */}
       {hasFinanzas && (finanzas!.topIngresos.length > 0 || finanzas!.topGastos.length > 0) && (
@@ -400,46 +502,6 @@ function DashboardInner() {
         )}
       </div>
 
-      {/* Quick summary table */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5">
-        <h3 className="font-semibold text-gray-900 mb-4">Resumen de Productos</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-gray-200 text-left text-gray-500">
-                <th className="pb-2 font-medium">Producto</th>
-                <th className="pb-2 font-medium text-right">Costo</th>
-                <th className="pb-2 font-medium text-right">Venta</th>
-                <th className="pb-2 font-medium text-right">Ganancia</th>
-                <th className="pb-2 font-medium text-right">Margen</th>
-                <th className="pb-2 font-medium text-center">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recetas.map(r => (
-                <tr key={r.id} className="border-b border-gray-100">
-                  <td className="py-2 font-medium">{r.nombre}</td>
-                  <td className="py-2 text-right">{fmt(r.costo_por_unidad)}</td>
-                  <td className="py-2 text-right">{r.precio_venta ? fmt(r.precio_venta) : '-'}</td>
-                  <td className={`py-2 text-right ${(r.ganancia || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {r.ganancia !== null ? fmt(r.ganancia) : '-'}
-                  </td>
-                  <td className="py-2 text-right">
-                    {r.margen !== null ? (
-                      <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${r.margen >= 0.6 ? 'bg-green-100 text-green-700' : r.margen >= 0.4 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
-                        {(r.margen * 100).toFixed(1)}%
-                      </span>
-                    ) : '-'}
-                  </td>
-                  <td className="py-2 text-center">
-                    {r.margen === null ? '⚪' : r.margen >= 0.6 ? '🟢' : r.margen >= 0.4 ? '🟡' : '🔴'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
       {/* Tip if no financial data */}
       {!hasFinanzas && data.stats.totalInsumos > 0 && (
