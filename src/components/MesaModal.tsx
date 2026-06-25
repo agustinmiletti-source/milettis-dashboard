@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { SelectorProductos } from './SelectorProductos';
 import { PreviewTicket } from './PreviewTicket';
 import { generarComprobanteHTML } from '@/lib/ticket-generator';
+import { printTicketHTML } from '@/lib/print-ticket';
 
 interface Receta {
   id: number;
@@ -162,6 +163,7 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
 
       if (res.ok) {
         toast.success('Mesa cerrada y venta creada');
+        printTicketHTML(ticketHTML); // imprime el ticket al cerrar (igual que en Ventas)
         onClose();
       } else {
         toast.error('Error al cerrar mesa');
