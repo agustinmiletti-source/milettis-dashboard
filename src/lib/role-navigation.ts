@@ -2,6 +2,7 @@ import {
   BarChart3,
   Calculator,
   ClipboardList,
+  FileText,
   FlaskConical,
   Home,
   ShoppingCart,
@@ -30,6 +31,7 @@ const appLinks: NavigationLink[] = [
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/', label: 'Dashboard', icon: BarChart3, locked: true },
   { href: '/ingresos', label: 'Ingresos', icon: TrendingUp, locked: true },
+  { href: '/reportes', label: 'Reportes', icon: FileText, locked: true },
 ];
 
 export function getNavigationLinks(_role?: string | null) {
