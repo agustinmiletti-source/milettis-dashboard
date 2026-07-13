@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, ShoppingCart, TrendingUp, DollarSign, Printer } from 'lucide-react';
+import { Plus, Pencil, Trash2, ShoppingCart, TrendingUp, DollarSign, Printer, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { VentaSchema } from '@/lib/validation';
@@ -185,16 +185,25 @@ export default function VentasPage() {
           <ShoppingCart className="w-8 h-8 text-orange-500" />
           <h1 className="text-3xl font-bold text-slate-900">Ventas</h1>
         </div>
-        <button
-          onClick={() => {
-            setEditing(null);
-            setShowForm(true);
-          }}
-          className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          Nueva Venta
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push('/importar')}
+            className="flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <Upload className="w-4 h-4" />
+            Importar pedidos
+          </button>
+          <button
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
+            className="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Nueva Venta
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
