@@ -1,0 +1,45 @@
+# Reportar gastos por WhatsApp (número de OPS)
+
+Cada persona le manda un mensaje al **número de WhatsApp del negocio** (ej: "Verdulería 3000")
+y el gasto se carga solo en OPS. Es 1‑a‑1 con la API oficial de Meta (no grupo).
+
+## 1. Crear la app en Meta
+1. Entrá a https://developers.facebook.com/ → **My Apps → Create App** → tipo **Business**.
+2. Agregá el producto **WhatsApp**.
+3. Meta te da un **número de prueba** y un **Phone Number ID** (sirve para arrancar).
+   Para producción se agrega un número propio (que NO sea un WhatsApp personal ya usado).
+
+## 2. Datos que tenés que copiar (van a Vercel como variables)
+En el panel de WhatsApp / App Settings:
+- **Phone Number ID** → `WHATSAPP_PHONE_NUMBER_ID`
+- **Access token** (generá uno **permanente**) → `WHATSAPP_TOKEN`
+- **App Secret** (App Settings → Basic) → `WHATSAPP_APP_SECRET`
+- Un texto secreto que elegís vos → `WHATSAPP_VERIFY_TOKEN`
+- Los números autorizados a cargar (con código de país) → `WHATSAPP_ALLOWED_NUMBERS`
+
+Cargalas en **Vercel → Project → Settings → Environment Variables** y redeploy.
+
+## 3. Configurar el webhook en Meta
+1. WhatsApp → **Configuration → Webhook → Edit**.
+2. **Callback URL:** `https://milettis-dashboard.vercel.app/api/whatsapp/webhook`
+3. **Verify token:** el mismo valor que pusiste en `WHATSAPP_VERIFY_TOKEN`.
+4. Verificá y **suscribite al campo `messages`**.
+
+## 4. Probar
+- Agregá tu número como destinatario de prueba (en modo test) y mandá al número de OPS:
+  `Verdulería 3000`
+- Deberías recibir: `✅ Cargado: $3.000 en "Verdulería" (fecha)...` y verlo en **Gastos**.
+
+## Formatos que entiende
+- `Verdulería 3000` · `gasté 3000 en carnicería` · `$5.000 luz` · `pagué 12000 de alquiler`
+- Toma el número como monto y el texto (después de "en/de/por") como tipo. Fecha = hoy.
+
+## Seguridad
+- La **firma** (`WHATSAPP_APP_SECRET`) asegura que el POST venga de Meta.
+- La **whitelist** (`WHATSAPP_ALLOWED_NUMBERS`) evita que un número ajeno cargue gastos.
+- **Configurá ambas.**
+
+## Pendiente / mejoras
+- Audios (transcribir con IA) — fase 2.
+- Confirmación previa ("¿confirmás?") en vez de cargar directo.
+- Anti-duplicados por id de mensaje.
