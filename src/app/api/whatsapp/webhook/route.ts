@@ -41,14 +41,20 @@ export async function POST(req: NextRequest) {
       const from: string = msg.from;
       const text: string = msg.text?.body || '';
 
+      // Solo se interpretan como gasto los mensajes que empiezan con "gasto".
+      // Cualquier otro mensaje (charla normal, pedidos, etc.) se ignora en silencio.
+      const trigger = text.trim().match(/^\/?gastos?\b[\s:,.\-]*(.*)$/is);
+      if (!trigger) continue;
+
       if (!isAllowed(from)) {
         await sendWhatsAppText(from, 'Tu número no está autorizado para cargar gastos.');
         continue;
       }
 
-      const g = parseGasto(text);
+      const cuerpo = (trigger[1] || '').trim();
+      const g = parseGasto(cuerpo);
       if (!g) {
-        await sendWhatsAppText(from, 'No entendí el monto 🤔. Escribí por ejemplo: "Verdulería 3000" o "gasté 3000 en carnicería".');
+        await sendWhatsAppText(from, 'Escribí: *gasto <tipo> <monto>*. Ej: "gasto verdulería 3000".');
         continue;
       }
 

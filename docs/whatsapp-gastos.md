@@ -27,17 +27,21 @@ Cargalas en **Vercel → Project → Settings → Environment Variables** y rede
 
 ## 4. Probar
 - Agregá tu número como destinatario de prueba (en modo test) y mandá al número de OPS:
-  `Verdulería 3000`
+  `gasto verdulería 3000`
 - Deberías recibir: `✅ Cargado: $3.000 en "Verdulería" (fecha)...` y verlo en **Gastos**.
 
 ## Formatos que entiende
-- `Verdulería 3000` · `gasté 3000 en carnicería` · `$5.000 luz` · `pagué 12000 de alquiler`
+- **El mensaje tiene que empezar con la palabra `gasto`.** Cualquier otro mensaje se ignora.
+- `gasto verdulería 3000` · `gasto 3000 en carnicería` · `gasto $5.000 luz` · `gasto alquiler 12000`
 - Toma el número como monto y el texto (después de "en/de/por") como tipo. Fecha = hoy.
 
-## Seguridad
+## Seguridad / cuidados
+- **Usá un número DEDICADO** para el bot (no el de atención al cliente): la Cloud API "toma" el
+  número y no se puede usar en la app de WhatsApp normal.
+- **Palabra clave `gasto`**: solo esos mensajes se procesan → los mensajes comunes no se cargan por error.
 - La **firma** (`WHATSAPP_APP_SECRET`) asegura que el POST venga de Meta.
 - La **whitelist** (`WHATSAPP_ALLOWED_NUMBERS`) evita que un número ajeno cargue gastos.
-- **Configurá ambas.**
+- **Configurá firma + whitelist.**
 
 ## Pendiente / mejoras
 - Audios (transcribir con IA) — fase 2.
