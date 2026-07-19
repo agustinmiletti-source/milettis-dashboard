@@ -1,9 +1,10 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, DollarSign } from 'lucide-react';
+import { Plus, Trash2, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, DollarSign, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
+import { GastoFotoModal } from '@/components/GastoFotoModal';
 
 interface Entrada { id: number; monto: number; fecha: string | null; notas: string; }
 interface GastoCategoria {
@@ -38,6 +39,7 @@ export default function GastosPage() {
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [deleteCat, setDeleteCat] = useState<{ id: number; nombre: string } | null>(null);
+  const [showFoto, setShowFoto] = useState(false);
 
   const [tipo, setTipo] = useState('');
   const [monto, setMonto] = useState('');
@@ -107,6 +109,10 @@ export default function GastosPage() {
           <p className="text-sm text-gray-500">Cargá cada gasto con su fecha. Se agrupan por tipo.</p>
         </div>
         <div className="flex items-center gap-2">
+          <button onClick={() => setShowFoto(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100">
+            <Sparkles size={16} /> Escanear ticket
+          </button>
           <button onClick={() => setMes(prevMonth(mes))} className="rounded-lg p-2 hover:bg-gray-100"><ChevronLeft size={20} /></button>
           <span className="min-w-[150px] text-center text-lg font-semibold">{formatMes(mes)}</span>
           <button onClick={() => setMes(nextMonth(mes))} disabled={mes >= getCurrentMonth()}
@@ -229,6 +235,13 @@ export default function GastosPage() {
           confirmText="Eliminar"
           onConfirm={borrarCategoria}
           onCancel={() => setDeleteCat(null)}
+        />
+      )}
+
+      {showFoto && (
+        <GastoFotoModal
+          onClose={() => setShowFoto(false)}
+          onAdded={() => { const cur = getCurrentMonth(); if (mes !== cur) setMes(cur); else load(); }}
         />
       )}
     </div>
