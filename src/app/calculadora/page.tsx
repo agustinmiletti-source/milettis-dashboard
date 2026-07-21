@@ -9,15 +9,40 @@ function fmt(n: number) {
 function pct(n: number) { return `${(n * 100).toFixed(1)}%`; }
 function redondear(n: number, paso = 50) { return Math.ceil(n / paso) * paso; }
 
-interface Canal { id: string; nombre: string; comision: number; impuestos: number; }
+// Un canal descuenta: comisión + IVA sobre esa comisión + publicidad + otras retenciones.
+interface Canal {
+  id: string;
+  nombre: string;
+  comision: number;    // % base sobre la venta (sin IVA)
+  ivaComision: number; // % de IVA que se aplica SOBRE la comisión (ej: 21)
+  publicidad: number;  // % sobre la venta (marketing / posicionamiento)
+  impuestos: number;   // % otras retenciones sobre la venta (IIBB, etc.)
+}
 interface Producto { id: number; nombre: string; precio_venta: number | null; costo_por_unidad: number; }
+
+// Tasa efectiva total que te descuenta el canal (fracción, ej 0.3025 = 30,25%).
+function tasa(c: Canal): number {
+  return c.comision / 100 * (1 + c.ivaComision / 100) + c.publicidad / 100 + c.impuestos / 100;
+}
 
 const CANALES_KEY = 'milettis_canales_precio';
 const CANALES_DEFAULT: Canal[] = [
-  { id: 'mostrador', nombre: 'Mostrador', comision: 0, impuestos: 0 },
-  { id: 'pedidosya', nombre: 'PedidosYa', comision: 30, impuestos: 0 },
-  { id: 'rappi', nombre: 'Rappi', comision: 28, impuestos: 0 },
+  { id: 'mostrador', nombre: 'Mostrador', comision: 0, ivaComision: 0, publicidad: 0, impuestos: 0 },
+  { id: 'pedidosya', nombre: 'PedidosYa', comision: 25, ivaComision: 21, publicidad: 0, impuestos: 0 },
+  { id: 'rappi', nombre: 'Rappi', comision: 23, ivaComision: 21, publicidad: 0, impuestos: 0 },
 ];
+
+// Normaliza un canal guardado (versiones viejas no tenían IVA/publicidad → 0 para no cambiar su tasa).
+function migrarCanal(c: Record<string, unknown>): Canal {
+  return {
+    id: String(c.id ?? `c${Date.now()}`),
+    nombre: String(c.nombre ?? 'Canal'),
+    comision: Number(c.comision) || 0,
+    ivaComision: c.ivaComision != null ? Number(c.ivaComision) || 0 : 0,
+    publicidad: c.publicidad != null ? Number(c.publicidad) || 0 : 0,
+    impuestos: Number(c.impuestos) || 0,
+  };
+}
 
 // Costos reales por unidad que reducen la ganancia además del costo del producto y la comisión.
 interface CostosReales { envase: number; impVenta: number; fijoMensual: number; unidadesMes: number; }
@@ -66,7 +91,7 @@ export default function CalculadoraPage() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(CANALES_KEY);
-      if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) setCanales(p); }
+      if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) setCanales(p.map(migrarCanal)); }
     } catch { /* usa defaults */ }
     try {
       const raw = localStorage.getItem(COSTOS_KEY);
@@ -85,11 +110,11 @@ export default function CalculadoraPage() {
   function editCanalNombre(id: string, valor: string) {
     guardarCanales(canales.map(c => c.id === id ? { ...c, nombre: valor } : c));
   }
-  function editCanalNum(id: string, campo: 'comision' | 'impuestos', valor: string) {
+  function editCanalNum(id: string, campo: 'comision' | 'ivaComision' | 'publicidad' | 'impuestos', valor: string) {
     guardarCanales(canales.map(c => c.id === id ? { ...c, [campo]: Number(valor) || 0 } : c));
   }
   function addCanal() {
-    guardarCanales([...canales, { id: `c${Date.now()}`, nombre: 'Nuevo canal', comision: 25, impuestos: 0 }]);
+    guardarCanales([...canales, { id: `c${Date.now()}`, nombre: 'Nuevo canal', comision: 25, ivaComision: 21, publicidad: 0, impuestos: 0 }]);
   }
   function delCanal(id: string) {
     guardarCanales(canales.filter(c => c.id !== id));
@@ -114,7 +139,7 @@ export default function CalculadoraPage() {
 
   // Sección A: precio sugerido por canal
   const filas = useMemo(() => canales.map(canal => {
-    const t = (canal.comision + canal.impuestos) / 100;
+    const t = tasa(canal);
     let pvExacto = 0;
     let posible = true;
     if (modo === 'igualar') {
@@ -134,7 +159,7 @@ export default function CalculadoraPage() {
 
   // Precio sugerido para un canal (mismo criterio que la sección 3)
   function calcPrecioSugerido(canal: Canal): number {
-    const t = (canal.comision + canal.impuestos) / 100;
+    const t = tasa(canal);
     let pvExacto = 0;
     if (modo === 'igualar') { pvExacto = t >= 1 ? 0 : base / (1 - t); }
     else { const den = 1 - t - m; pvExacto = den <= 0 ? 0 : C / den; }
@@ -144,23 +169,29 @@ export default function CalculadoraPage() {
   // Sección: ganancia real (descuenta comisión + impuestos venta + costo + envase + costo fijo)
   const realRes = useMemo(() => {
     const canal = canales.find(c => c.id === realCanal) || canales[0];
-    const t = canal ? (canal.comision + canal.impuestos) / 100 : 0;
+    const t = canal ? tasa(canal) : 0;
     const sugerido = canal ? calcPrecioSugerido(canal) : 0;
     const pv = Number(realPrecio) || sugerido;
-    const comisionApp = pv * t;
+    // Desglose de lo que descuenta el canal
+    const comisionBase = canal ? pv * (canal.comision / 100) : 0;
+    const ivaComision = canal ? comisionBase * (canal.ivaComision / 100) : 0;
+    const publicidad = canal ? pv * (canal.publicidad / 100) : 0;
+    const otrosCanal = canal ? pv * (canal.impuestos / 100) : 0;
+    const totalCanal = pv * t;
+    // Otros costos propios
     const impVenta = pv * (costos.impVenta / 100);
     const envase = costos.envase;
     const costoFijoUnidad = costos.unidadesMes > 0 ? costos.fijoMensual / costos.unidadesMes : 0;
-    const gananciaReal = pv - comisionApp - impVenta - C - envase - costoFijoUnidad;
+    const gananciaReal = pv - totalCanal - impVenta - C - envase - costoFijoUnidad;
     const pctReal = pv > 0 ? gananciaReal / pv : 0;
-    return { canal, pv, sugerido, comisionApp, impVenta, envase, costoFijoUnidad, gananciaReal, pctReal };
+    return { canal, t, pv, sugerido, comisionBase, ivaComision, publicidad, otrosCanal, totalCanal, impVenta, envase, costoFijoUnidad, gananciaReal, pctReal };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canales, realCanal, realPrecio, costos, C, base, m, modo, redondeo]);
 
   // Sección B: simulador de promo
   const promoRes = useMemo(() => {
     const canal = canales.find(c => c.id === promoCanal) || canales[0];
-    const t = canal ? (canal.comision + canal.impuestos) / 100 : 0;
+    const t = canal ? tasa(canal) : 0;
     let precioCliente = 0, costoTotal = 0, unidades = 1, detalle = '';
     if (promo === 'descuento') {
       const d = (Number(descuento) || 0) / 100;
@@ -232,27 +263,47 @@ export default function CalculadoraPage() {
             <Plus size={14} /> Agregar canal
           </button>
         </div>
-        <div className="space-y-2">
-          <div className="hidden grid-cols-[1fr_100px_100px_32px] gap-2 px-1 text-[11px] font-medium uppercase text-gray-400 sm:grid">
-            <span>Canal</span><span>Comisión %</span><span>Impuestos %</span><span></span>
-          </div>
+        <div className="space-y-3">
           {canales.map(c => (
-            <div key={c.id} className="grid grid-cols-[1fr_80px_80px_32px] items-center gap-2 sm:grid-cols-[1fr_100px_100px_32px]">
-              <input value={c.nombre} onChange={e => editCanalNombre(c.id, e.target.value)}
-                className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
-              <input type="number" min="0" value={c.comision} onChange={e => editCanalNum(c.id, 'comision', e.target.value)}
-                className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
-              <input type="number" min="0" value={c.impuestos} onChange={e => editCanalNum(c.id, 'impuestos', e.target.value)}
-                className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
-              <button onClick={() => delCanal(c.id)} className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
-                <Trash2 size={15} />
-              </button>
+            <div key={c.id} className="rounded-lg border border-gray-200 p-3">
+              <div className="mb-2 flex items-center gap-2">
+                <input value={c.nombre} onChange={e => editCanalNombre(c.id, e.target.value)}
+                  className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm font-medium" />
+                <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                  te descuenta {pct(tasa(c))}
+                </span>
+                <button onClick={() => delCanal(c.id)} className="shrink-0 rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div>
+                  <label className="text-[11px] text-gray-500">Comisión %</label>
+                  <input type="number" min="0" value={c.comision} onChange={e => editCanalNum(c.id, 'comision', e.target.value)}
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] text-gray-500">IVA s/ comisión %</label>
+                  <input type="number" min="0" value={c.ivaComision} onChange={e => editCanalNum(c.id, 'ivaComision', e.target.value)}
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] text-gray-500">Publicidad %</label>
+                  <input type="number" min="0" value={c.publicidad} onChange={e => editCanalNum(c.id, 'publicidad', e.target.value)}
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label className="text-[11px] text-gray-500">Otros %</label>
+                  <input type="number" min="0" value={c.impuestos} onChange={e => editCanalNum(c.id, 'impuestos', e.target.value)}
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+                </div>
+              </div>
             </div>
           ))}
         </div>
-        <p className="mt-2 flex items-start gap-1 text-xs text-gray-400">
+        <p className="mt-3 flex items-start gap-1 text-xs text-gray-400">
           <Info size={13} className="mt-0.5 shrink-0" />
-          Poné la comisión que te cobra cada app (ya con su IVA). "Impuestos" es para retenciones extra (IIBB, etc.). Se guardan en este navegador.
+          La comisión va sin IVA; el IVA se calcula sobre la comisión (no sobre la venta). Publicidad y Otros son porcentajes sobre la venta. El badge verde muestra el total real que te descuenta cada canal. Se guarda en este navegador.
         </p>
       </div>
 
@@ -294,7 +345,7 @@ export default function CalculadoraPage() {
               <thead>
                 <tr className="border-b border-emerald-200 text-left text-xs uppercase text-emerald-700">
                   <th className="py-2 pr-3">Canal</th>
-                  <th className="py-2 pr-3">Comisión</th>
+                  <th className="py-2 pr-3">Te descuenta</th>
                   <th className="py-2 pr-3">Precio a publicar</th>
                   <th className="py-2 pr-3">Te queda</th>
                   <th className="py-2 pr-3">Ganancia</th>
@@ -305,7 +356,7 @@ export default function CalculadoraPage() {
                 {filas.map(f => (
                   <tr key={f.canal.id} className="border-b border-emerald-100 last:border-0">
                     <td className="py-2 pr-3 font-medium text-gray-800">{f.canal.nombre}</td>
-                    <td className="py-2 pr-3 text-gray-500">{(f.canal.comision + f.canal.impuestos)}%</td>
+                    <td className="py-2 pr-3 text-gray-500">{pct(f.t)}</td>
                     <td className="py-2 pr-3">
                       {f.posible ? <span className="text-base font-bold text-emerald-700">{fmt(f.pv)}</span>
                         : <span className="text-xs text-red-500">comisión + margen ≥ 100%</span>}
@@ -364,7 +415,7 @@ export default function CalculadoraPage() {
             <label className="text-xs text-gray-500">Canal</label>
             <select value={realCanal} onChange={e => setRealCanal(e.target.value)}
               className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
-              {canales.map(c => <option key={c.id} value={c.id}>{c.nombre} ({c.comision + c.impuestos}%)</option>)}
+              {canales.map(c => <option key={c.id} value={c.id}>{c.nombre} ({pct(tasa(c))})</option>)}
             </select>
           </div>
           <div>
@@ -387,7 +438,16 @@ export default function CalculadoraPage() {
         ) : (
           <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
             <ReciboLinea label="Precio de venta" valor={realRes.pv} tipo="base" />
-            <ReciboLinea label={`Comisión ${realRes.canal?.nombre || ''}`} valor={-realRes.comisionApp} />
+            {realRes.comisionBase > 0 && <ReciboLinea label={`Comisión ${realRes.canal?.nombre || ''} (${realRes.canal?.comision || 0}%)`} valor={-realRes.comisionBase} />}
+            {realRes.ivaComision > 0 && <ReciboLinea label={`IVA sobre la comisión (${realRes.canal?.ivaComision || 0}%)`} valor={-realRes.ivaComision} />}
+            {realRes.publicidad > 0 && <ReciboLinea label={`Publicidad (${realRes.canal?.publicidad || 0}%)`} valor={-realRes.publicidad} />}
+            {realRes.otrosCanal > 0 && <ReciboLinea label={`Otras retenciones (${realRes.canal?.impuestos || 0}%)`} valor={-realRes.otrosCanal} />}
+            {realRes.totalCanal > 0 && (
+              <div className="flex items-center justify-between py-1 text-xs text-gray-400">
+                <span>= total que se queda el canal</span>
+                <span>− {fmt(realRes.totalCanal)} ({pct(realRes.t)})</span>
+              </div>
+            )}
             {costos.impVenta > 0 && <ReciboLinea label={`Impuesto sobre venta (${costos.impVenta}%)`} valor={-realRes.impVenta} />}
             <ReciboLinea label="Costo del producto" valor={-C} />
             {costos.envase > 0 && <ReciboLinea label="Envase / packaging" valor={-realRes.envase} />}
@@ -422,7 +482,7 @@ export default function CalculadoraPage() {
             <label className="text-xs text-gray-500">Canal</label>
             <select value={promoCanal} onChange={e => setPromoCanal(e.target.value)}
               className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
-              {canales.map(c => <option key={c.id} value={c.id}>{c.nombre} ({c.comision + c.impuestos}%)</option>)}
+              {canales.map(c => <option key={c.id} value={c.id}>{c.nombre} ({pct(tasa(c))})</option>)}
             </select>
           </div>
           {promo === 'descuento' && (
