@@ -56,6 +56,27 @@ export function isAllowed(from: string): boolean {
   return list.some(n => f.endsWith(n) || n.endsWith(f));
 }
 
+// Descarga un adjunto (foto) de WhatsApp por su media id → base64 + tipo.
+// Requiere WHATSAPP_TOKEN. Dos pasos: pedir la URL temporal, luego el binario.
+export async function getMediaBase64(mediaId: string): Promise<{ base64: string; mediaType: string } | null> {
+  const token = process.env.WHATSAPP_TOKEN;
+  if (!token || !mediaId) return null;
+  try {
+    const metaRes = await fetch(`https://graph.facebook.com/v20.0/${mediaId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!metaRes.ok) return null;
+    const meta = await metaRes.json();
+    if (!meta.url) return null;
+    const binRes = await fetch(meta.url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!binRes.ok) return null;
+    const buf = Buffer.from(await binRes.arrayBuffer());
+    return { base64: buf.toString('base64'), mediaType: meta.mime_type || 'image/jpeg' };
+  } catch {
+    return null;
+  }
+}
+
 // Responde por la Cloud API de WhatsApp.
 export async function sendWhatsAppText(to: string, body: string): Promise<void> {
   const token = process.env.WHATSAPP_TOKEN;
