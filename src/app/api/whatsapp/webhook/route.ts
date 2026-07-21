@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
       // Solo se interpretan como gasto los mensajes que empiezan con "gasto".
       // Cualquier otro mensaje (charla normal, pedidos, etc.) se ignora en silencio.
-      const trigger = text.trim().match(/^\/?gastos?\b[\s:,.\-]*(.*)$/is);
+      const trigger = text.trim().match(/^\/?gastos?\b[\s:,.\-]*(.*)$/i);
       if (!trigger) continue;
 
       if (!isAllowed(from)) {

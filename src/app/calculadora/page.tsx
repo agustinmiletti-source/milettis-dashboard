@@ -56,8 +56,11 @@ export default function CalculadoraPage() {
     setCanales(next);
     try { localStorage.setItem(CANALES_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   }
-  function editCanal(id: string, campo: keyof Canal, valor: string) {
-    guardarCanales(canales.map(c => c.id === id ? { ...c, [campo]: campo === 'nombre' ? valor : (Number(valor) || 0) } : c));
+  function editCanalNombre(id: string, valor: string) {
+    guardarCanales(canales.map(c => c.id === id ? { ...c, nombre: valor } : c));
+  }
+  function editCanalNum(id: string, campo: 'comision' | 'impuestos', valor: string) {
+    guardarCanales(canales.map(c => c.id === id ? { ...c, [campo]: Number(valor) || 0 } : c));
   }
   function addCanal() {
     guardarCanales([...canales, { id: `c${Date.now()}`, nombre: 'Nuevo canal', comision: 25, impuestos: 0 }]);
@@ -178,11 +181,11 @@ export default function CalculadoraPage() {
           </div>
           {canales.map(c => (
             <div key={c.id} className="grid grid-cols-[1fr_80px_80px_32px] items-center gap-2 sm:grid-cols-[1fr_100px_100px_32px]">
-              <input value={c.nombre} onChange={e => editCanal(c.id, 'nombre', e.target.value)}
+              <input value={c.nombre} onChange={e => editCanalNombre(c.id, e.target.value)}
                 className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
-              <input type="number" min="0" value={c.comision} onChange={e => editCanal(c.id, 'comision', e.target.value)}
+              <input type="number" min="0" value={c.comision} onChange={e => editCanalNum(c.id, 'comision', e.target.value)}
                 className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
-              <input type="number" min="0" value={c.impuestos} onChange={e => editCanal(c.id, 'impuestos', e.target.value)}
+              <input type="number" min="0" value={c.impuestos} onChange={e => editCanalNum(c.id, 'impuestos', e.target.value)}
                 className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
               <button onClick={() => delCanal(c.id)} className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
                 <Trash2 size={15} />
