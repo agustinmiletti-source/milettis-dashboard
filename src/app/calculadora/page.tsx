@@ -1,0 +1,355 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { Calculator, Plus, Trash2, Store, Tag, Percent, Info, ArrowRight } from 'lucide-react';
+
+// ---------- helpers ----------
+function fmt(n: number) {
+  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(Math.round(n));
+}
+function pct(n: number) { return `${(n * 100).toFixed(1)}%`; }
+function redondear(n: number, paso = 50) { return Math.ceil(n / paso) * paso; }
+
+interface Canal { id: string; nombre: string; comision: number; impuestos: number; }
+interface Producto { id: number; nombre: string; precio_venta: number | null; costo_por_unidad: number; }
+
+const CANALES_KEY = 'milettis_canales_precio';
+const CANALES_DEFAULT: Canal[] = [
+  { id: 'mostrador', nombre: 'Mostrador', comision: 0, impuestos: 0 },
+  { id: 'pedidosya', nombre: 'PedidosYa', comision: 30, impuestos: 0 },
+  { id: 'rappi', nombre: 'Rappi', comision: 28, impuestos: 0 },
+];
+
+type Modo = 'igualar' | 'margen';
+type Promo = 'descuento' | '2x1' | '3x2' | 'combo';
+
+export default function CalculadoraPage() {
+  const [canales, setCanales] = useState<Canal[]>(CANALES_DEFAULT);
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [prodId, setProdId] = useState<string>('');
+
+  const [costo, setCosto] = useState('');
+  const [precioBase, setPrecioBase] = useState('');
+  const [modo, setModo] = useState<Modo>('igualar');
+  const [margenObj, setMargenObj] = useState('60');
+  const [redondeo, setRedondeo] = useState(true);
+
+  // promo
+  const [promo, setPromo] = useState<Promo>('descuento');
+  const [promoCanal, setPromoCanal] = useState('mostrador');
+  const [descuento, setDescuento] = useState('20');
+  const [comboPrecio, setComboPrecio] = useState('');
+  const [comboCosto, setComboCosto] = useState('');
+
+  // cargar canales guardados + productos
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CANALES_KEY);
+      if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) setCanales(p); }
+    } catch { /* usa defaults */ }
+    fetch('/api/recetas')
+      .then(r => (r.ok ? r.json() : []))
+      .then((d: Producto[]) => Array.isArray(d) && setProductos(d.filter(p => p.precio_venta)))
+      .catch(() => {});
+  }, []);
+
+  function guardarCanales(next: Canal[]) {
+    setCanales(next);
+    try { localStorage.setItem(CANALES_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  }
+  function editCanal(id: string, campo: keyof Canal, valor: string) {
+    guardarCanales(canales.map(c => c.id === id ? { ...c, [campo]: campo === 'nombre' ? valor : (Number(valor) || 0) } : c));
+  }
+  function addCanal() {
+    guardarCanales([...canales, { id: `c${Date.now()}`, nombre: 'Nuevo canal', comision: 25, impuestos: 0 }]);
+  }
+  function delCanal(id: string) {
+    guardarCanales(canales.filter(c => c.id !== id));
+    if (promoCanal === id) setPromoCanal('mostrador');
+  }
+
+  function elegirProducto(id: string) {
+    setProdId(id);
+    const p = productos.find(x => String(x.id) === id);
+    if (p) { setCosto(String(Math.round(p.costo_por_unidad))); setPrecioBase(String(p.precio_venta || '')); }
+  }
+
+  const C = Number(costo) || 0;
+  const base = Number(precioBase) || 0;
+  const m = (Number(margenObj) || 0) / 100;
+
+  // Sección A: precio sugerido por canal
+  const filas = useMemo(() => canales.map(canal => {
+    const t = (canal.comision + canal.impuestos) / 100;
+    let pvExacto = 0;
+    let posible = true;
+    if (modo === 'igualar') {
+      // Que te quede lo mismo que a precio de mostrador: PV*(1-t) = base
+      pvExacto = t >= 1 ? 0 : base / (1 - t);
+    } else {
+      // Margen objetivo sobre precio de venta: (PV*(1-t) - C)/PV = m  →  PV = C / (1 - t - m)
+      const den = 1 - t - m;
+      if (den <= 0) { posible = false; } else { pvExacto = C / den; }
+    }
+    const pv = redondeo ? redondear(pvExacto) : Math.round(pvExacto);
+    const neto = pv * (1 - t);
+    const ganancia = neto - C;
+    const margen = pv > 0 ? ganancia / pv : 0;
+    return { canal, t, pv, neto, ganancia, margen, posible };
+  }), [canales, modo, base, C, m, redondeo]);
+
+  // Sección B: simulador de promo
+  const promoRes = useMemo(() => {
+    const canal = canales.find(c => c.id === promoCanal) || canales[0];
+    const t = canal ? (canal.comision + canal.impuestos) / 100 : 0;
+    let precioCliente = 0, costoTotal = 0, unidades = 1, detalle = '';
+    if (promo === 'descuento') {
+      const d = (Number(descuento) || 0) / 100;
+      precioCliente = base * (1 - d); costoTotal = C; unidades = 1;
+      detalle = `1 unidad con ${Number(descuento) || 0}% off`;
+    } else if (promo === '2x1') {
+      precioCliente = base; costoTotal = 2 * C; unidades = 2;
+      detalle = 'Paga 1, lleva 2';
+    } else if (promo === '3x2') {
+      precioCliente = 2 * base; costoTotal = 3 * C; unidades = 3;
+      detalle = 'Paga 2, lleva 3';
+    } else {
+      precioCliente = Number(comboPrecio) || 0; costoTotal = Number(comboCosto) || 0; unidades = 1;
+      detalle = 'Combo a precio fijo';
+    }
+    const neto = precioCliente * (1 - t);
+    const ganancia = neto - costoTotal;
+    const margen = precioCliente > 0 ? ganancia / precioCliente : 0;
+    const semaforo = ganancia <= 0 ? 'rojo' : margen < 0.15 ? 'amarillo' : 'verde';
+    return { canal, t, precioCliente, costoTotal, unidades, neto, ganancia, margen, semaforo, detalle };
+  }, [promo, promoCanal, canales, base, C, descuento, comboPrecio, comboCosto]);
+
+  const margenMostrador = base > 0 ? (base - C) / base : 0;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
+          <Calculator className="text-emerald-600" size={24} /> Calculadora de precios
+        </h1>
+        <p className="text-sm text-gray-500">Calculá qué precio poner en apps de delivery según sus comisiones, y simulá promos antes de lanzarlas.</p>
+      </div>
+
+      {/* Producto + costo */}
+      <div className="rounded-xl border border-gray-200 bg-white p-4">
+        <h2 className="mb-3 text-sm font-semibold text-gray-700">1 · Producto</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label className="text-xs text-gray-500">Elegir de tus productos</label>
+            <select value={prodId} onChange={e => elegirProducto(e.target.value)}
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+              <option value="">— Manual —</option>
+              {productos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">Costo de producirlo</label>
+            <input type="number" min="0" value={costo} onChange={e => { setCosto(e.target.value); setProdId(''); }}
+              placeholder="$" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">Precio en mostrador</label>
+            <input type="number" min="0" value={precioBase} onChange={e => { setPrecioBase(e.target.value); setProdId(''); }}
+              placeholder="$" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        {base > 0 && C > 0 && (
+          <p className="mt-3 text-xs text-gray-500">
+            En mostrador ganás <b className="text-gray-700">{fmt(base - C)}</b> por unidad · margen <b className="text-gray-700">{pct(margenMostrador)}</b>
+          </p>
+        )}
+      </div>
+
+      {/* Canales */}
+      <div className="rounded-xl border border-gray-200 bg-white p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-700"><Store size={16} /> 2 · Canales y comisiones</h2>
+          <button onClick={addCanal} className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-700">
+            <Plus size={14} /> Agregar canal
+          </button>
+        </div>
+        <div className="space-y-2">
+          <div className="hidden grid-cols-[1fr_100px_100px_32px] gap-2 px-1 text-[11px] font-medium uppercase text-gray-400 sm:grid">
+            <span>Canal</span><span>Comisión %</span><span>Impuestos %</span><span></span>
+          </div>
+          {canales.map(c => (
+            <div key={c.id} className="grid grid-cols-[1fr_80px_80px_32px] items-center gap-2 sm:grid-cols-[1fr_100px_100px_32px]">
+              <input value={c.nombre} onChange={e => editCanal(c.id, 'nombre', e.target.value)}
+                className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+              <input type="number" min="0" value={c.comision} onChange={e => editCanal(c.id, 'comision', e.target.value)}
+                className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+              <input type="number" min="0" value={c.impuestos} onChange={e => editCanal(c.id, 'impuestos', e.target.value)}
+                className="rounded-md border border-gray-300 px-2 py-1.5 text-sm" />
+              <button onClick={() => delCanal(c.id)} className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 flex items-start gap-1 text-xs text-gray-400">
+          <Info size={13} className="mt-0.5 shrink-0" />
+          Poné la comisión que te cobra cada app (ya con su IVA). "Impuestos" es para retenciones extra (IIBB, etc.). Se guardan en este navegador.
+        </p>
+      </div>
+
+      {/* Precio sugerido */}
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-800"><Tag size={16} /> 3 · Precio a publicar en cada canal</h2>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg border border-emerald-300 bg-white p-0.5 text-sm">
+            <button onClick={() => setModo('igualar')}
+              className={`rounded-md px-3 py-1.5 ${modo === 'igualar' ? 'bg-emerald-500 text-white' : 'text-emerald-700'}`}>
+              Ganar igual que en mostrador
+            </button>
+            <button onClick={() => setModo('margen')}
+              className={`rounded-md px-3 py-1.5 ${modo === 'margen' ? 'bg-emerald-500 text-white' : 'text-emerald-700'}`}>
+              Margen objetivo
+            </button>
+          </div>
+          {modo === 'margen' && (
+            <div className="inline-flex items-center gap-1">
+              <input type="number" min="0" max="95" value={margenObj} onChange={e => setMargenObj(e.target.value)}
+                className="w-16 rounded-md border border-emerald-300 px-2 py-1.5 text-sm" />
+              <Percent size={14} className="text-emerald-600" />
+              <span className="text-xs text-emerald-700">sobre la venta</span>
+            </div>
+          )}
+          <label className="inline-flex items-center gap-1.5 text-xs text-emerald-700">
+            <input type="checkbox" checked={redondeo} onChange={e => setRedondeo(e.target.checked)} className="rounded" />
+            Redondear a $50
+          </label>
+        </div>
+
+        {base <= 0 && modo === 'igualar' ? (
+          <p className="text-sm text-emerald-700">Cargá el precio de mostrador arriba para calcular.</p>
+        ) : C <= 0 && modo === 'margen' ? (
+          <p className="text-sm text-emerald-700">Cargá el costo del producto arriba para calcular.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-emerald-200 text-left text-xs uppercase text-emerald-700">
+                  <th className="py-2 pr-3">Canal</th>
+                  <th className="py-2 pr-3">Comisión</th>
+                  <th className="py-2 pr-3">Precio a publicar</th>
+                  <th className="py-2 pr-3">Te queda</th>
+                  <th className="py-2 pr-3">Ganancia</th>
+                  <th className="py-2">Margen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map(f => (
+                  <tr key={f.canal.id} className="border-b border-emerald-100 last:border-0">
+                    <td className="py-2 pr-3 font-medium text-gray-800">{f.canal.nombre}</td>
+                    <td className="py-2 pr-3 text-gray-500">{(f.canal.comision + f.canal.impuestos)}%</td>
+                    <td className="py-2 pr-3">
+                      {f.posible ? <span className="text-base font-bold text-emerald-700">{fmt(f.pv)}</span>
+                        : <span className="text-xs text-red-500">comisión + margen ≥ 100%</span>}
+                    </td>
+                    <td className="py-2 pr-3 text-gray-600">{f.posible ? fmt(f.neto) : '—'}</td>
+                    <td className="py-2 pr-3">
+                      {f.posible ? <span className={f.ganancia >= 0 ? 'text-gray-800' : 'text-red-600'}>{fmt(f.ganancia)}</span> : '—'}
+                    </td>
+                    <td className="py-2">
+                      {f.posible ? <span className={f.margen >= 0.15 ? 'text-emerald-600' : f.margen >= 0 ? 'text-amber-600' : 'text-red-600'}>{pct(f.margen)}</span> : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-emerald-700">
+          {modo === 'igualar'
+            ? 'Precio para que, después de la comisión, te quede lo mismo que vendiendo en el mostrador.'
+            : 'Precio para lograr el margen objetivo sobre la venta, ya descontada la comisión.'}
+        </p>
+      </div>
+
+      {/* Simulador de promo */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-amber-800"><Percent size={16} /> 4 · Simular una promo</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="text-xs text-gray-500">Tipo de promo</label>
+            <select value={promo} onChange={e => setPromo(e.target.value as Promo)}
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+              <option value="descuento">Descuento %</option>
+              <option value="2x1">2x1 (paga 1, lleva 2)</option>
+              <option value="3x2">3x2 (paga 2, lleva 3)</option>
+              <option value="combo">Combo a precio fijo</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">Canal</label>
+            <select value={promoCanal} onChange={e => setPromoCanal(e.target.value)}
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+              {canales.map(c => <option key={c.id} value={c.id}>{c.nombre} ({c.comision + c.impuestos}%)</option>)}
+            </select>
+          </div>
+          {promo === 'descuento' && (
+            <div>
+              <label className="text-xs text-gray-500">Descuento %</label>
+              <input type="number" min="0" max="100" value={descuento} onChange={e => setDescuento(e.target.value)}
+                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+            </div>
+          )}
+          {promo === 'combo' && (
+            <>
+              <div>
+                <label className="text-xs text-gray-500">Precio del combo</label>
+                <input type="number" min="0" value={comboPrecio} onChange={e => setComboPrecio(e.target.value)}
+                  placeholder="$" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-gray-500">Costo total del combo</label>
+                <input type="number" min="0" value={comboCosto} onChange={e => setComboCosto(e.target.value)}
+                  placeholder="$" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Resultado promo */}
+        <div className="mt-4 rounded-lg border border-amber-200 bg-white p-4">
+          <div className="mb-3 flex items-center gap-2 text-xs text-gray-500">
+            <span>{promoRes.detalle}</span>
+            <ArrowRight size={12} />
+            <span>{promoRes.canal?.nombre}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div>
+              <p className="text-xs text-gray-400">Paga el cliente</p>
+              <p className="text-lg font-bold text-gray-900">{fmt(promoRes.precioCliente)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-400">Te queda (neto)</p>
+              <p className="text-lg font-semibold text-gray-700">{fmt(promoRes.neto)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-400">Costo ({promoRes.unidades} u.)</p>
+              <p className="text-lg font-semibold text-gray-700">{fmt(promoRes.costoTotal)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-400">Ganancia</p>
+              <p className={`text-lg font-bold ${promoRes.ganancia > 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmt(promoRes.ganancia)}</p>
+            </div>
+          </div>
+          <div className={`mt-3 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium ${
+            promoRes.semaforo === 'verde' ? 'bg-emerald-100 text-emerald-800'
+            : promoRes.semaforo === 'amarillo' ? 'bg-amber-100 text-amber-800'
+            : 'bg-red-100 text-red-800'}`}>
+            {promoRes.semaforo === 'verde' ? '✅ Conviene'
+              : promoRes.semaforo === 'amarillo' ? '⚠️ Margen bajo — revisá'
+              : '🛑 Perdés plata con esta promo'}
+            <span className="ml-auto font-normal">margen {pct(promoRes.margen)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
