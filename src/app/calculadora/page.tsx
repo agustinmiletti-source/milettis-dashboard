@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Calculator, Plus, Trash2, Store, Tag, Percent, Info, ArrowRight } from 'lucide-react';
+import { Calculator, Plus, Trash2, Store, Tag, Percent, Info, ArrowRight, Wallet } from 'lucide-react';
 
 // ---------- helpers ----------
 function fmt(n: number) {
@@ -19,8 +19,25 @@ const CANALES_DEFAULT: Canal[] = [
   { id: 'rappi', nombre: 'Rappi', comision: 28, impuestos: 0 },
 ];
 
+// Costos reales por unidad que reducen la ganancia además del costo del producto y la comisión.
+interface CostosReales { envase: number; impVenta: number; fijoMensual: number; unidadesMes: number; }
+const COSTOS_KEY = 'milettis_costos_reales';
+const COSTOS_DEFAULT: CostosReales = { envase: 0, impVenta: 0, fijoMensual: 0, unidadesMes: 0 };
+
 type Modo = 'igualar' | 'margen';
 type Promo = 'descuento' | '2x1' | '3x2' | 'combo';
+
+// Una línea del "recibo" de ganancia real. Valor negativo = descuento.
+function ReciboLinea({ label, valor, tipo }: { label: string; valor: number; tipo?: 'base' }) {
+  return (
+    <div className="flex items-center justify-between py-1">
+      <span className={tipo === 'base' ? 'text-gray-700' : 'text-gray-500'}>{label}</span>
+      <span className={tipo === 'base' ? 'font-medium text-gray-800' : valor < 0 ? 'text-gray-500' : 'text-gray-800'}>
+        {valor < 0 ? `− ${fmt(Math.abs(valor))}` : fmt(valor)}
+      </span>
+    </div>
+  );
+}
 
 export default function CalculadoraPage() {
   const [canales, setCanales] = useState<Canal[]>(CANALES_DEFAULT);
@@ -32,6 +49,11 @@ export default function CalculadoraPage() {
   const [modo, setModo] = useState<Modo>('igualar');
   const [margenObj, setMargenObj] = useState('60');
   const [redondeo, setRedondeo] = useState(true);
+
+  // ganancia real
+  const [costos, setCostos] = useState<CostosReales>(COSTOS_DEFAULT);
+  const [realCanal, setRealCanal] = useState('mostrador');
+  const [realPrecio, setRealPrecio] = useState('');
 
   // promo
   const [promo, setPromo] = useState<Promo>('descuento');
@@ -45,6 +67,10 @@ export default function CalculadoraPage() {
     try {
       const raw = localStorage.getItem(CANALES_KEY);
       if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) setCanales(p); }
+    } catch { /* usa defaults */ }
+    try {
+      const raw = localStorage.getItem(COSTOS_KEY);
+      if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') setCostos({ ...COSTOS_DEFAULT, ...p }); }
     } catch { /* usa defaults */ }
     fetch('/api/recetas')
       .then(r => (r.ok ? r.json() : []))
@@ -68,6 +94,12 @@ export default function CalculadoraPage() {
   function delCanal(id: string) {
     guardarCanales(canales.filter(c => c.id !== id));
     if (promoCanal === id) setPromoCanal('mostrador');
+  }
+
+  function editCosto(campo: keyof CostosReales, valor: string) {
+    const next = { ...costos, [campo]: Number(valor) || 0 };
+    setCostos(next);
+    try { localStorage.setItem(COSTOS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   }
 
   function elegirProducto(id: string) {
@@ -99,6 +131,31 @@ export default function CalculadoraPage() {
     const margen = pv > 0 ? ganancia / pv : 0;
     return { canal, t, pv, neto, ganancia, margen, posible };
   }), [canales, modo, base, C, m, redondeo]);
+
+  // Precio sugerido para un canal (mismo criterio que la sección 3)
+  function calcPrecioSugerido(canal: Canal): number {
+    const t = (canal.comision + canal.impuestos) / 100;
+    let pvExacto = 0;
+    if (modo === 'igualar') { pvExacto = t >= 1 ? 0 : base / (1 - t); }
+    else { const den = 1 - t - m; pvExacto = den <= 0 ? 0 : C / den; }
+    return redondeo ? redondear(pvExacto) : Math.round(pvExacto);
+  }
+
+  // Sección: ganancia real (descuenta comisión + impuestos venta + costo + envase + costo fijo)
+  const realRes = useMemo(() => {
+    const canal = canales.find(c => c.id === realCanal) || canales[0];
+    const t = canal ? (canal.comision + canal.impuestos) / 100 : 0;
+    const sugerido = canal ? calcPrecioSugerido(canal) : 0;
+    const pv = Number(realPrecio) || sugerido;
+    const comisionApp = pv * t;
+    const impVenta = pv * (costos.impVenta / 100);
+    const envase = costos.envase;
+    const costoFijoUnidad = costos.unidadesMes > 0 ? costos.fijoMensual / costos.unidadesMes : 0;
+    const gananciaReal = pv - comisionApp - impVenta - C - envase - costoFijoUnidad;
+    const pctReal = pv > 0 ? gananciaReal / pv : 0;
+    return { canal, pv, sugerido, comisionApp, impVenta, envase, costoFijoUnidad, gananciaReal, pctReal };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canales, realCanal, realPrecio, costos, C, base, m, modo, redondeo]);
 
   // Sección B: simulador de promo
   const promoRes = useMemo(() => {
@@ -273,9 +330,83 @@ export default function CalculadoraPage() {
         </p>
       </div>
 
+      {/* Ganancia real por producto */}
+      <div className="rounded-xl border border-gray-200 bg-white p-4">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-700"><Wallet size={16} /> 4 · Ganancia real por producto</h2>
+        <p className="mb-3 text-xs text-gray-500">Lo que te queda de verdad, descontando todos los costos por unidad (no solo el producto y la comisión).</p>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div>
+            <label className="text-xs text-gray-500">Envase / packaging</label>
+            <input type="number" min="0" value={costos.envase || ''} onChange={e => editCosto('envase', e.target.value)}
+              placeholder="$ por unidad" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">Impuesto sobre venta %</label>
+            <input type="number" min="0" value={costos.impVenta || ''} onChange={e => editCosto('impVenta', e.target.value)}
+              placeholder="IVA / monotributo" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">Costos fijos del mes</label>
+            <input type="number" min="0" value={costos.fijoMensual || ''} onChange={e => editCosto('fijoMensual', e.target.value)}
+              placeholder="alquiler, luz…" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">Ventas por mes (u.)</label>
+            <input type="number" min="0" value={costos.unidadesMes || ''} onChange={e => editCosto('unidadesMes', e.target.value)}
+              placeholder="para repartir fijos" className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-gray-400">Los costos fijos son opcionales: si cargás cuánto gastás por mes y cuántas unidades vendés, reparte una parte a cada producto. Se guardan en este navegador.</p>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
+          <div>
+            <label className="text-xs text-gray-500">Canal</label>
+            <select value={realCanal} onChange={e => setRealCanal(e.target.value)}
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+              {canales.map(c => <option key={c.id} value={c.id}>{c.nombre} ({c.comision + c.impuestos}%)</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">Precio de venta</label>
+            <input type="number" min="0" value={realPrecio} onChange={e => setRealPrecio(e.target.value)}
+              placeholder={realRes.sugerido ? `sugerido ${fmt(realRes.sugerido)}` : '$'}
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+          <div className="flex items-end">
+            <button onClick={() => setRealPrecio(String(realRes.sugerido))} disabled={!realRes.sugerido}
+              className="rounded-md border border-gray-300 px-3 py-2 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40">
+              Usar sugerido
+            </button>
+          </div>
+        </div>
+
+        {/* Recibo */}
+        {C <= 0 && realRes.pv <= 0 ? (
+          <p className="mt-4 text-sm text-gray-400">Cargá el costo y el precio del producto para ver la ganancia real.</p>
+        ) : (
+          <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
+            <ReciboLinea label="Precio de venta" valor={realRes.pv} tipo="base" />
+            <ReciboLinea label={`Comisión ${realRes.canal?.nombre || ''}`} valor={-realRes.comisionApp} />
+            {costos.impVenta > 0 && <ReciboLinea label={`Impuesto sobre venta (${costos.impVenta}%)`} valor={-realRes.impVenta} />}
+            <ReciboLinea label="Costo del producto" valor={-C} />
+            {costos.envase > 0 && <ReciboLinea label="Envase / packaging" valor={-realRes.envase} />}
+            {realRes.costoFijoUnidad > 0 && <ReciboLinea label="Costos fijos (parte)" valor={-realRes.costoFijoUnidad} />}
+            <div className="mt-2 flex items-center justify-between border-t border-gray-300 pt-2">
+              <span className="font-semibold text-gray-800">Ganancia real</span>
+              <span className="text-right">
+                <span className={`text-lg font-bold ${realRes.gananciaReal >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmt(realRes.gananciaReal)}</span>
+                <span className={`ml-2 text-xs ${realRes.pctReal >= 0.15 ? 'text-emerald-600' : realRes.pctReal >= 0 ? 'text-amber-600' : 'text-red-600'}`}>({pct(realRes.pctReal)})</span>
+              </span>
+            </div>
+            {realRes.gananciaReal < 0 && <p className="mt-2 text-xs text-red-600">⚠️ A este precio, en este canal, perdés plata por unidad.</p>}
+          </div>
+        )}
+      </div>
+
       {/* Simulador de promo */}
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-amber-800"><Percent size={16} /> 4 · Simular una promo</h2>
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-amber-800"><Percent size={16} /> 5 · Simular una promo</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="text-xs text-gray-500">Tipo de promo</label>
