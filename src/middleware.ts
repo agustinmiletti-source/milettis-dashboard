@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/register', '/auth/callback', '/forgot-password', '/reset-password'];
+const PUBLIC_PATHS = ['/login', '/register', '/auth/callback', '/forgot-password', '/reset-password', '/cargar'];
 
 export async function middleware(request: NextRequest) {
   const isPublicPath = PUBLIC_PATHS.some(p => request.nextUrl.pathname.startsWith(p));

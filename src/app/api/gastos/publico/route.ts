@@ -1,0 +1,73 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createSupabaseAdmin } from '@/lib/supabase-admin';
+import { extraerGasto } from '@/lib/gasto-ai';
+import { cargarGastoAdmin, getNegocioId } from '@/lib/gastos-admin';
+
+// Carga de gastos SIN login, protegida por un token secreto en el link.
+// La usan personas de confianza (empleados) para cargar gastos/facturas desde el celular.
+// Solo permite AGREGAR gastos; no expone ninguna otra información.
+export async function POST(req: NextRequest) {
+  const expected = process.env.GASTO_LINK_TOKEN;
+  if (!expected) {
+    return NextResponse.json({ error: 'El link de carga no está configurado.' }, { status: 503 });
+  }
+
+  let body: {
+    token?: string;
+    action?: 'leer' | 'crear';
+    image?: string; mediaType?: string; texto?: string;
+    tipo?: string; monto?: number; fecha?: string; comercio?: string; quien?: string;
+  };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Body inválido' }, { status: 400 });
+  }
+
+  if (!body.token || body.token !== expected) {
+    return NextResponse.json({ error: 'Link inválido o vencido.' }, { status: 401 });
+  }
+
+  // 1) Leer una foto/texto con IA y devolver lo detectado (no persiste).
+  if (body.action === 'leer') {
+    if (!body.image && !body.texto?.trim()) {
+      return NextResponse.json({ error: 'Mandá una foto o un texto' }, { status: 400 });
+    }
+    if (!process.env.ANTHROPIC_API_KEY) {
+      return NextResponse.json({ error: 'La lectura por IA no está configurada.' }, { status: 503 });
+    }
+    try {
+      const gasto = await extraerGasto({ image: body.image, mediaType: body.mediaType, texto: body.texto });
+      if (!gasto) return NextResponse.json({ error: 'No se pudo leer el comprobante' }, { status: 422 });
+      return NextResponse.json(gasto);
+    } catch (e) {
+      console.error('gasto publico leer error', e);
+      return NextResponse.json({ error: 'Error al procesar' }, { status: 500 });
+    }
+  }
+
+  // 2) Crear el gasto (después de que la persona lo confirmó).
+  if (body.action === 'crear') {
+    const tipo = (body.tipo || '').trim();
+    const monto = Math.round(Number(body.monto) || 0);
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(body.fecha || '') ? body.fecha! : new Date().toISOString().slice(0, 10);
+    if (!tipo) return NextResponse.json({ error: 'Falta el tipo' }, { status: 400 });
+    if (monto <= 0) return NextResponse.json({ error: 'Falta el monto' }, { status: 400 });
+
+    try {
+      const admin = createSupabaseAdmin();
+      const negocioId = await getNegocioId(admin);
+      if (!negocioId) return NextResponse.json({ error: 'No se encontró el negocio' }, { status: 500 });
+
+      const quien = (body.quien || '').trim();
+      const notas = ['Link', quien, (body.comercio || '').trim()].filter(Boolean).join(' · ');
+      await cargarGastoAdmin(admin, negocioId, { tipo, monto, fecha }, notas);
+      return NextResponse.json({ ok: true });
+    } catch (e) {
+      console.error('gasto publico crear error', e);
+      return NextResponse.json({ error: 'No se pudo guardar' }, { status: 500 });
+    }
+  }
+
+  return NextResponse.json({ error: 'Acción no válida' }, { status: 400 });
+}

@@ -4,7 +4,7 @@ import { Sidebar } from './Sidebar';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Toaster } from 'sonner';
 
-const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
+const PUBLIC_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/cargar'];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
