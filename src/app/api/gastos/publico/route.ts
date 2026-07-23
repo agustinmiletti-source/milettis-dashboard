@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     token?: string;
     action?: 'leer' | 'crear';
     image?: string; mediaType?: string; texto?: string;
-    tipo?: string; monto?: number; fecha?: string; comercio?: string; quien?: string;
+    tipo?: string; monto?: number; fecha?: string; detalle?: string; quien?: string;
   };
   try {
     body = await req.json();
@@ -60,7 +60,9 @@ export async function POST(req: NextRequest) {
       if (!negocioId) return NextResponse.json({ error: 'No se encontró el negocio' }, { status: 500 });
 
       const quien = (body.quien || '').trim();
-      const notas = ['Link', quien, (body.comercio || '').trim()].filter(Boolean).join(' · ');
+      // El detalle va primero (es lo que se ve en el desglose de Gastos); el nombre entre paréntesis.
+      const detalle = (body.detalle || '').trim();
+      const notas = [detalle, quien ? `(${quien})` : ''].filter(Boolean).join(' ');
       await cargarGastoAdmin(admin, negocioId, { tipo, monto, fecha }, notas);
       return NextResponse.json({ ok: true });
     } catch (e) {

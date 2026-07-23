@@ -38,7 +38,7 @@ export default function CargarGastoPage() {
   const [tipo, setTipo] = useState('');
   const [monto, setMonto] = useState('');
   const [fecha, setFecha] = useState('');
-  const [comercio, setComercio] = useState('');
+  const [detalle, setDetalle] = useState('');
   const [ultimo, setUltimo] = useState('');
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function CargarGastoPage() {
       setTipo(d.tipo || 'Varios');
       setMonto(String(d.monto || ''));
       setFecha(d.fecha || new Date().toISOString().slice(0, 10));
-      setComercio(d.comercio || '');
+      setDetalle([d.comercio, d.descripcion].filter(Boolean).join(' · '));
       setStep('review');
     } catch {
       setError('Error de conexión'); setStep('input');
@@ -95,7 +95,7 @@ export default function CargarGastoPage() {
       const res = await fetch('/api/gastos/publico', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, action: 'crear', tipo: tipo.trim(), monto: Number(monto), fecha, comercio, quien }),
+        body: JSON.stringify({ token, action: 'crear', tipo: tipo.trim(), monto: Number(monto), fecha, detalle: detalle.trim(), quien }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setError(d.error || 'No se pudo guardar'); return; }
@@ -106,7 +106,7 @@ export default function CargarGastoPage() {
 
   function reset() {
     setPreview(null); setImgData(null); setTexto('');
-    setTipo(''); setMonto(''); setFecha(''); setComercio('');
+    setTipo(''); setMonto(''); setFecha(''); setDetalle('');
     setError(''); setStep('input');
   }
 
@@ -193,7 +193,11 @@ export default function CargarGastoPage() {
                 className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
             </div>
           </div>
-          {comercio && <p className="text-xs text-gray-400">Comercio: {comercio}</p>}
+          <div>
+            <label className="text-xs text-gray-500">Detalle (qué es exactamente)</label>
+            <input value={detalle} onChange={e => setDetalle(e.target.value)} placeholder="Ej: Claude, Netflix, factura de luz…"
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
           <div className="flex gap-2 pt-1">
             <button onClick={() => setStep('input')}
               className="inline-flex items-center gap-1 rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-600 active:bg-gray-50">
