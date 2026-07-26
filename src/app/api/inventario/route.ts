@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     // Get all insumos with their current stock
     const { data: insumos, error } = await supabase
       .from('insumos')
-      .select('*')
+      .select('*, categorias(nombre, emoji)')
       .eq('negocio_id', negocioId)
       .order('nombre');
 
@@ -30,6 +30,9 @@ export async function GET(req: NextRequest) {
 
       return {
         ...insumo,
+        categoria_nombre: insumo.categorias?.nombre || null,
+        categoria_emoji: insumo.categorias?.emoji || null,
+        categorias: undefined,
         status,
       };
     });

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 interface Insumo {
   id: number; nombre: string; unidad: string; proveedor: string | null;
+  categoria_nombre: string | null; categoria_emoji: string | null;
   stock_actual: number; stock_minimo: number; punto_reorden: number;
   precio_presentacion: number; cantidad: number;
   status: 'critico' | 'bajo' | 'ok';
@@ -57,12 +58,13 @@ export default function ComprasPage() {
     [avisos],
   );
   const faltantes = useMemo(() => insumos.filter(i => i.status !== 'ok'), [insumos]);
+  // Agrupado por rubro / categoría (Materia prima, Papelera, Limpieza, etc.)
   const grupos = useMemo(() => {
     const map = new Map<string, Insumo[]>();
     for (const i of faltantes) {
-      const prov = (i.proveedor || '').trim() || 'Sin proveedor';
-      if (!map.has(prov)) map.set(prov, []);
-      map.get(prov)!.push(i);
+      const cat = (i.categoria_nombre || '').trim() || 'Sin categoría';
+      if (!map.has(cat)) map.set(cat, []);
+      map.get(cat)!.push(i);
     }
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [faltantes]);
@@ -91,10 +93,10 @@ export default function ComprasPage() {
       t += `\n👨‍🍳 Pedidos de la cocina:\n`;
       for (const a of avisosOrd) t += `- ${a.nombre}${a.nivel === 'agotado' ? ' (agotado)' : ''}\n`;
     }
-    for (const [prov, items] of grupos) {
+    for (const [cat, items] of grupos) {
       const pend = items.filter(i => !comprados.has(i.id));
       if (!pend.length) continue;
-      t += `\n📦 ${prov}\n`;
+      t += `\n${cat}\n`;
       for (const i of pend) { const q = sugerido(i); t += `- ${i.nombre}: ${q > 0 ? `${q} ${i.unidad}` : 'reponer'}\n`; }
     }
     if (totalEstimado > 0) t += `\nEstimado stock: ${fmt(totalEstimado)}`;
@@ -171,12 +173,13 @@ export default function ComprasPage() {
                 <h2 className="text-sm font-semibold text-gray-600">Detectado por stock bajo</h2>
                 <span className="text-xs text-gray-400">estimado {fmt(totalEstimado)}</span>
               </div>
-              {grupos.map(([prov, items]) => {
+              {grupos.map(([cat, items]) => {
                 const subtotal = items.filter(i => !comprados.has(i.id)).reduce((s, i) => s + sugerido(i) * precioUnit(i), 0);
+                const emoji = items.find(i => i.categoria_emoji)?.categoria_emoji || '📦';
                 return (
-                  <div key={prov} className="rounded-xl border border-gray-200 bg-white">
+                  <div key={cat} className="rounded-xl border border-gray-200 bg-white">
                     <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
-                      <span className="flex items-center gap-2 font-semibold text-gray-800"><Package size={15} className="text-gray-400" /> {prov}</span>
+                      <span className="flex items-center gap-2 font-semibold text-gray-800"><span>{emoji}</span> {cat}</span>
                       <span className="text-sm text-gray-500">{fmt(subtotal)}</span>
                     </div>
                     <div>
@@ -193,6 +196,7 @@ export default function ComprasPage() {
                               <div className={`font-medium text-gray-800 ${done ? 'line-through' : ''}`}>{i.nombre}</div>
                               <div className="text-xs text-gray-400">
                                 hay {i.stock_actual} · mín {i.stock_minimo} {i.unidad}
+                                {i.proveedor ? ` · ${i.proveedor}` : ''}
                                 {i.status === 'critico' && <span className="ml-2 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-600">crítico</span>}
                               </div>
                             </div>
