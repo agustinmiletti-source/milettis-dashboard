@@ -21,6 +21,7 @@ interface Composicion {
 interface Receta {
   id: number; nombre: string; tipo?: string; costo_envase: number; otros_costos: number;
   precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number;
+  equivale_a?: number; producto_base?: string;
   ingredientes: Ingrediente[]; composiciones?: Composicion[];
   costo_ingredientes: number; costo_total: number;
   costo_por_unidad: number; ganancia: number | null; margen: number | null;
@@ -43,7 +44,7 @@ export default function RecetasPage() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Receta | null>(null);
   const [adding, setAdding] = useState(false);
-  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number; categoria_id?: number }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number; categoria_id?: number; equivale_a: number; producto_base: string }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '' });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
   const [formComps, setFormComps] = useState<{ receta_id: number; cantidad: number }[]>([]);
   const [costoPrevio, setCostoPrevio] = useState<any>(null);
@@ -81,7 +82,7 @@ export default function RecetasPage() {
 
   function startAdd() {
     setAdding(true); setEditing(null);
-    setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0 });
+    setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '' });
     setFormIngs([]);
     setFormComps([]);
     setCostoPrevio(null);
@@ -89,7 +90,7 @@ export default function RecetasPage() {
 
   function startEdit(r: Receta) {
     setEditing(r); setAdding(false);
-    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia, categoria_id: (r as any).categoria_id });
+    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia, categoria_id: (r as any).categoria_id, equivale_a: r.equivale_a || 1, producto_base: r.producto_base || '' });
     setFormIngs(r.ingredientes.map(i => ({ insumo_id: i.insumo_id, cantidad: i.cantidad, unidad: i.unidad })));
     setFormComps((r.composiciones || []).map(c => ({ receta_id: c.receta_id, cantidad: c.cantidad })));
     setCostoPrevio(null);
@@ -303,6 +304,22 @@ export default function RecetasPage() {
                   <label className="text-xs font-medium text-gray-500">Unidades vendidas/día</label>
                   <input type="number" value={formMain.unidades_vendidas_dia || ''} onChange={e => setFormMain({ ...formMain, unidades_vendidas_dia: e.target.value === '' ? 0 : Number(e.target.value) })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
                 </div>
+              </div>
+
+              {/* Equivalencia para reportes */}
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                <label className="mb-2 block text-xs font-medium text-gray-500">Equivalencia para reportes (opcional)</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-gray-500">Equivale a (unidades)</label>
+                    <input type="number" min="1" value={formMain.equivale_a || ''} onChange={e => setFormMain({ ...formMain, equivale_a: e.target.value === '' ? 1 : Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500">Producto base</label>
+                    <input value={formMain.producto_base} onChange={e => setFormMain({ ...formMain, producto_base: e.target.value })} placeholder="Ej: Factura" className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] text-gray-400">Ej: &quot;Facturas surtidas&quot; equivale a 6 unidades de &quot;Factura&quot;. En Reportes vas a ver las unidades individuales reales (3 surtidas = 18 facturas).</p>
               </div>
 
               {/* Ingredientes section - for simple recipes and optionally for composed */}

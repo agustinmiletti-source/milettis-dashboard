@@ -52,6 +52,20 @@ export default function ReportesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [productoSel, setProductoSel] = useState<string | null>(null);
+  // nombre (minúsculas) -> equivalencia, para mostrar unidades individuales
+  const [equivMap, setEquivMap] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    fetch('/api/recetas')
+      .then(r => (r.ok ? r.json() : []))
+      .then((rs: { nombre: string; equivale_a?: number }[]) => {
+        if (!Array.isArray(rs)) return;
+        const m: Record<string, number> = {};
+        for (const r of rs) { const e = Number(r.equivale_a) || 1; if (e > 1) m[r.nombre.toLowerCase()] = e; }
+        setEquivMap(m);
+      })
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -89,11 +103,14 @@ export default function ReportesPage() {
       }
     }
 
-    const porProducto = Array.from(prod.entries()).map(([nombre, x]) => ({ nombre, ...x })).sort((a, b) => b.unidades - a.unidades);
+    const porProducto = Array.from(prod.entries()).map(([nombre, x]) => {
+      const eq = equivMap[nombre.toLowerCase()] || 1;
+      return { nombre, ...x, equivale_a: eq, unidadesInd: x.unidades * eq };
+    }).sort((a, b) => b.unidades - a.unidades);
     const porDia = dia.map((x, i) => ({ dia: DIAS[i], ...x }));
     const porHora = Array.from(hora.entries()).map(([h, x]) => ({ hora: h, ...x })).sort((a, b) => a.hora - b.hora);
     return { porProducto, porDia, porHora, totalVentas: total, cantidad: ventas.length, ticketProm: ventas.length ? total / ventas.length : 0 };
-  }, [ventas]);
+  }, [ventas, equivMap]);
 
   const productosMostrar = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -142,8 +159,8 @@ export default function ReportesPage() {
     downloadCSV(`ventas_detalle_${periodoLabel}.csv`, rows);
   }
   function exportProducto() {
-    const rows: (string | number)[][] = [['Producto', 'Unidades', 'Ingresos', '% ingresos']];
-    porProducto.forEach(p => rows.push([p.nombre, p.unidades, Math.round(p.ingresos), totalVentas ? `${(p.ingresos / totalVentas * 100).toFixed(1)}%` : '0%']));
+    const rows: (string | number)[][] = [['Producto', 'Unidades', 'Unidades individuales', 'Ingresos', '% ingresos']];
+    porProducto.forEach(p => rows.push([p.nombre, p.unidades, p.unidadesInd, Math.round(p.ingresos), totalVentas ? `${(p.ingresos / totalVentas * 100).toFixed(1)}%` : '0%']));
     if (rows.length === 1) { toast.info('No hay ventas en el período'); return; }
     downloadCSV(`ventas_por_producto_${periodoLabel}.csv`, rows);
   }
@@ -284,7 +301,7 @@ export default function ReportesPage() {
               >
                 <div className="flex justify-between text-sm">
                   <span className="truncate pr-2 font-medium text-gray-800">{search ? '' : `${i + 1}. `}{p.nombre}</span>
-                  <span className="whitespace-nowrap text-gray-500">{p.unidades} u · {fmt(p.ingresos)}</span>
+                  <span className="whitespace-nowrap text-gray-500">{p.unidades} u{p.equivale_a > 1 ? ` = ${p.unidadesInd} ind.` : ''} · {fmt(p.ingresos)}</span>
                 </div>
                 <div className="mt-1 h-2 rounded-full bg-gray-100">
                   <div className="h-2 rounded-full bg-amber-500" style={{ width: `${Math.min((p.unidades / maxProd) * 100, 100)}%` }} />

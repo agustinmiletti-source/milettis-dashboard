@@ -127,6 +127,7 @@ export async function POST(req: NextRequest) {
       costo_envase: body.costo_envase || 0, otros_costos: body.otros_costos || 0,
       precio_venta: body.precio_venta || 0, unidades_rinde: body.unidades_rinde || 1,
       unidades_vendidas_dia: body.unidades_vendidas_dia || 0, negocio_id: negocioId,
+      equivale_a: body.equivale_a || 1, producto_base: body.producto_base || null,
       categoria_id: body.categoria_id || null,
     }).select().single();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -176,7 +177,8 @@ export async function PUT(req: NextRequest) {
       precio_venta: body.precio_venta || 0, unidades_rinde: body.unidades_rinde || 1,
       unidades_vendidas_dia: body.unidades_vendidas_dia || 0,
       categoria_id: body.categoria_id || null,
-    }).eq('id', body.id).eq('negocio_id', negocioId);
+      equivale_a: body.equivale_a || 1, producto_base: body.producto_base || null,
+    }).eq("id", body.id).eq('negocio_id', negocioId);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     // Handle ingredients
