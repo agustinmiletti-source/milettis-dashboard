@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseAdmin } from '@/lib/supabase-admin';
 import { extraerGasto } from '@/lib/gasto-ai';
 import { cargarGastoAdmin, getNegocioId } from '@/lib/gastos-admin';
+import { aplicarMercaderiaItems, type ItemMercaderia } from '@/lib/mercaderia-apply';
 
 // Carga de gastos SIN login, protegida por un token secreto en el link.
 // La usan personas de confianza (empleados) para cargar gastos/facturas desde el celular.
@@ -14,9 +15,10 @@ export async function POST(req: NextRequest) {
 
   let body: {
     token?: string;
-    action?: 'leer' | 'crear';
+    action?: 'leer' | 'crear' | 'catalogo' | 'mercaderia';
     image?: string; mediaType?: string; texto?: string;
     tipo?: string; monto?: number; fecha?: string; detalle?: string; quien?: string;
+    items?: ItemMercaderia[];
   };
   try {
     body = await req.json();
@@ -68,6 +70,38 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       console.error('gasto publico crear error', e);
       return NextResponse.json({ error: 'No se pudo guardar' }, { status: 500 });
+    }
+  }
+
+  // 3) Catálogo para emparejar mercadería (insumos + categorías).
+  if (body.action === 'catalogo') {
+    try {
+      const admin = createSupabaseAdmin();
+      const negocioId = await getNegocioId(admin);
+      const [{ data: insumos }, { data: categorias }] = await Promise.all([
+        admin.from('insumos').select('id, nombre, precio_presentacion').eq('negocio_id', negocioId).order('nombre'),
+        admin.from('categorias').select('id, nombre, emoji').eq('negocio_id', negocioId).order('nombre'),
+      ]);
+      return NextResponse.json({ insumos: insumos || [], categorias: categorias || [] });
+    } catch (e) {
+      console.error('gasto publico catalogo error', e);
+      return NextResponse.json({ error: 'No se pudo cargar' }, { status: 500 });
+    }
+  }
+
+  // 4) Aplicar mercadería (actualizar precios / crear insumos / sumar stock).
+  if (body.action === 'mercaderia') {
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (!items.length) return NextResponse.json({ error: 'Nada para actualizar' }, { status: 400 });
+    try {
+      const admin = createSupabaseAdmin();
+      const negocioId = await getNegocioId(admin);
+      if (!negocioId) return NextResponse.json({ error: 'No se encontró el negocio' }, { status: 500 });
+      const res = await aplicarMercaderiaItems(admin, negocioId, items);
+      return NextResponse.json(res);
+    } catch (e) {
+      console.error('gasto publico mercaderia error', e);
+      return NextResponse.json({ error: 'No se pudo actualizar' }, { status: 500 });
     }
   }
 
