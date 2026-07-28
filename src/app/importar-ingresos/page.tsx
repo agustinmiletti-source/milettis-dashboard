@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Upload, Loader2, Check, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -32,8 +32,34 @@ export default function ImportarIngresosPage() {
   const [actual, setActual] = useState(0);
   const [modo, setModo] = useState<'sumar' | 'reemplazar'>('sumar');
   const [confianza, setConfianza] = useState('');
+  const [dragging, setDragging] = useState(false);
 
   const monto = (Number(neto) || 0) + (Number(efectivo) || 0);
+
+  // Pegar imagen con Ctrl+V (solo en la pantalla de carga).
+  useEffect(() => {
+    if (step !== 'input') return;
+    function onPaste(e: ClipboardEvent) {
+      const items = e.clipboardData ? Array.from(e.clipboardData.items) : [];
+      for (const it of items) {
+        if (it.type.startsWith('image/')) {
+          const f = it.getAsFile();
+          if (f) { onFile(f); break; }
+        }
+      }
+    }
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    const f = e.dataTransfer.files?.[0];
+    if (f && f.type.startsWith('image/')) onFile(f);
+    else toast.error('Arrastrá una imagen');
+  }
 
   async function onFile(file: File) {
     setStep('loading');
@@ -81,9 +107,13 @@ export default function ImportarIngresosPage() {
       </div>
 
       {step === 'input' && (
-        <label className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed border-gray-300 p-10 text-center hover:border-emerald-400">
+        <label
+          onDragOver={e => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          className={`flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed p-10 text-center transition-colors ${dragging ? 'border-emerald-500 bg-emerald-50' : 'border-gray-300 hover:border-emerald-400'}`}>
           <Upload className="text-emerald-500" size={32} />
-          <span className="text-sm font-medium text-gray-700">Subir captura del resumen / liquidación</span>
+          <span className="text-sm font-medium text-gray-700">Arrastrá, pegá (Ctrl+V) o subí la captura</span>
           <span className="text-xs text-gray-400">PedidosYa (liquidación) o Tienda Nube (total del período)</span>
           <input type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && onFile(e.target.files[0])} />
         </label>
