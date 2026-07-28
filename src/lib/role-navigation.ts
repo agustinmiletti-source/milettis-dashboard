@@ -3,6 +3,7 @@ import {
   Calculator,
   ClipboardList,
   CreditCard,
+  Download,
   FileText,
   FlaskConical,
   Home,
@@ -37,6 +38,7 @@ const appLinks: NavigationLink[] = [
   { href: '/calculadora', label: 'Calculadora de precios', icon: Tag, locked: true },
   { href: '/', label: 'Dashboard', icon: BarChart3, locked: true },
   { href: '/ingresos', label: 'Ingresos', icon: TrendingUp, locked: true },
+  { href: '/importar-ingresos', label: 'Importar ingresos', icon: Download, locked: true },
   { href: '/reportes', label: 'Reportes', icon: FileText, locked: true },
 ];
 
