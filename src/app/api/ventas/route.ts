@@ -72,7 +72,9 @@ export async function GET(req: NextRequest) {
     const { supabase, negocioId } = await requireAuth();
     const { searchParams } = new URL(req.url);
 
-    const filtro = searchParams.get('filtro') || 'hoy';
+    // Si vienen fechas explícitas (rango), no dejar que el default 'hoy' las pise.
+    const hayRango = !!(searchParams.get('fecha_inicio') || searchParams.get('fecha_fin'));
+    const filtro = searchParams.get('filtro') || (hayRango ? 'rango' : 'hoy');
     const metodoPago = searchParams.get('metodo_pago');
     const canal = searchParams.get('canal');
     const hoy = getCurrentDate();
