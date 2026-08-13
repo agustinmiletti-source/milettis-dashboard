@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed, Package } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed, Package, Camera } from 'lucide-react';
+import { RecetaFotoModal } from '@/components/RecetaFotoModal';
 import { toast } from 'sonner';
 import { RecetaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
@@ -52,6 +53,7 @@ export default function RecetasPage() {
   const [loadingMenu, setLoadingMenu] = useState(false);
   const { errors, validate } = useFormValidation(RecetaSchema);
   const [tab, setTab] = useState<'productos' | 'mercaderia'>('productos');
+  const [showFoto, setShowFoto] = useState(false);
 
   const loadMenuCafe = useCallback(async () => {
     setLoadingMenu(true);
@@ -191,6 +193,9 @@ export default function RecetasPage() {
             <button onClick={loadMenuCafe} disabled={loadingMenu} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed">
               {loadingMenu ? '⏳ Cargando...' : '🍰 Cargar Menú Café'}
             </button>
+            <button onClick={() => setShowFoto(true)} className="flex items-center gap-2 border border-emerald-300 bg-emerald-50 text-emerald-700 px-4 py-2 rounded-lg hover:bg-emerald-100 text-sm font-medium">
+              <Camera size={16} /> Cargar con foto
+            </button>
             <button onClick={startAdd} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 text-sm font-medium">
               <Plus size={16} /> Nueva Receta
             </button>
@@ -232,6 +237,15 @@ export default function RecetasPage() {
           isDangerous={true}
           onConfirm={handleDelete}
           onCancel={() => setDeleteConfirm(null)}
+        />
+      )}
+
+      {showFoto && (
+        <RecetaFotoModal
+          onClose={() => setShowFoto(false)}
+          onCreated={load}
+          insumos={insumos}
+          categorias={categorias}
         />
       )}
 
