@@ -12,6 +12,7 @@ interface Receta {
   id: number;
   nombre: string;
   precio_venta: number;
+  mostrar_en_ventas?: boolean;
 }
 
 interface VentaItem {
@@ -77,7 +78,7 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
     // Load recetas
     fetch('/api/recetas')
       .then(r => r.ok ? r.json() : [])
-      .then(data => setRecetas(data.recetas || data || []))
+      .then(data => setRecetas((data.recetas || data || []).filter((r: Receta) => r.mostrar_en_ventas !== false)))
       .catch(() => {});
     // Nombre del negocio para el encabezado del ticket
     fetch('/api/negocio')

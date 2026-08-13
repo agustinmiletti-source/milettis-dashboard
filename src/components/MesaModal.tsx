@@ -12,6 +12,7 @@ interface Receta {
   id: number;
   nombre: string;
   precio_venta: number;
+  mostrar_en_ventas?: boolean;
   categoria_id?: number;
   categoria_nombre?: string;
   categoria_emoji?: string;
@@ -58,7 +59,7 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
     // Load recetas for the selector
     fetch('/api/recetas')
       .then(r => (r.ok ? r.json() : []))
-      .then(data => setRecetas(Array.isArray(data) ? data : []))
+      .then(data => setRecetas((Array.isArray(data) ? data : []).filter((r: Receta) => r.mostrar_en_ventas !== false)))
       .catch(() => setRecetas([]));
   }, []);
 

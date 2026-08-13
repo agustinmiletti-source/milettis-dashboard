@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed, Package, Camera } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed, Package, Camera, Eye, EyeOff } from 'lucide-react';
 import { RecetaFotoModal } from '@/components/RecetaFotoModal';
 import { toast } from 'sonner';
 import { RecetaSchema } from '@/lib/validation';
@@ -22,7 +22,7 @@ interface Composicion {
 interface Receta {
   id: number; nombre: string; tipo?: string; costo_envase: number; otros_costos: number;
   precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number;
-  equivale_a?: number; producto_base?: string;
+  equivale_a?: number; producto_base?: string; mostrar_en_ventas?: boolean;
   ingredientes: Ingrediente[]; composiciones?: Composicion[];
   costo_ingredientes: number; costo_total: number;
   costo_por_unidad: number; ganancia: number | null; margen: number | null;
@@ -45,7 +45,7 @@ export default function RecetasPage() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Receta | null>(null);
   const [adding, setAdding] = useState(false);
-  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number; categoria_id?: number; equivale_a: number; producto_base: string }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '' });
+  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number; categoria_id?: number; equivale_a: number; producto_base: string; mostrar_en_ventas: boolean }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '', mostrar_en_ventas: true });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
   const [formComps, setFormComps] = useState<{ receta_id: number; cantidad: number }[]>([]);
   const [costoPrevio, setCostoPrevio] = useState<any>(null);
@@ -84,15 +84,22 @@ export default function RecetasPage() {
 
   function startAdd() {
     setAdding(true); setEditing(null);
-    setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '' });
+    setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '', mostrar_en_ventas: true });
     setFormIngs([]);
     setFormComps([]);
     setCostoPrevio(null);
   }
 
+  async function toggleVenta(r: Receta) {
+    const nuevo = r.mostrar_en_ventas === false; // si está oculta, mostrarla
+    const res = await fetch('/api/recetas', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, mostrar_en_ventas: nuevo }) });
+    if (res.ok) { load(); toast.success(nuevo ? 'Se muestra en Ventas' : 'Oculta de Ventas'); }
+    else toast.error('No se pudo cambiar');
+  }
+
   function startEdit(r: Receta) {
     setEditing(r); setAdding(false);
-    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia, categoria_id: (r as any).categoria_id, equivale_a: r.equivale_a || 1, producto_base: r.producto_base || '' });
+    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia, categoria_id: (r as any).categoria_id, equivale_a: r.equivale_a || 1, producto_base: r.producto_base || '', mostrar_en_ventas: r.mostrar_en_ventas !== false });
     setFormIngs(r.ingredientes.map(i => ({ insumo_id: i.insumo_id, cantidad: i.cantidad, unidad: i.unidad })));
     setFormComps((r.composiciones || []).map(c => ({ receta_id: c.receta_id, cantidad: c.cantidad })));
     setCostoPrevio(null);
@@ -336,6 +343,11 @@ export default function RecetasPage() {
                 <p className="mt-2 text-[11px] text-gray-400">Ej: &quot;Facturas surtidas&quot; equivale a 6 unidades de &quot;Factura&quot;. En Reportes vas a ver las unidades individuales reales (3 surtidas = 18 facturas).</p>
               </div>
 
+              <label className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
+                <input type="checkbox" checked={formMain.mostrar_en_ventas} onChange={e => setFormMain({ ...formMain, mostrar_en_ventas: e.target.checked })} className="rounded" />
+                <span>Mostrar en <b>Ventas</b> <span className="text-gray-400">(destildá si es una masa/base que no se vende)</span></span>
+              </label>
+
               {/* Ingredientes section - for simple recipes and optionally for composed */}
               {(formMain.tipo === 'simple' || formMain.tipo === 'compuesta') && (
                 <div>
@@ -511,6 +523,7 @@ export default function RecetasPage() {
                             <div className="flex-1">
                               <div className="flex items-center gap-2">
                                 <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
+                                {r.mostrar_en_ventas === false && <span className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded">No se vende</span>}
                                 {r.tipo === 'compuesta' && r.composiciones && (
                                   <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
                                     {r.composiciones.map(c => `${c.cantidad}x ${c.receta_nombre}`).join(', ')}
@@ -527,6 +540,7 @@ export default function RecetasPage() {
                           <div className="flex items-center gap-2">
                             <span className="text-xs whitespace-nowrap">{estado}</span>
                             <div className="flex gap-1">
+                              <button onClick={e => { e.stopPropagation(); toggleVenta(r); }} title={r.mostrar_en_ventas === false ? 'Mostrar en Ventas' : 'Ocultar de Ventas'} className="p-1.5 hover:bg-gray-100 rounded-lg">{r.mostrar_en_ventas === false ? <EyeOff size={14} className="text-gray-400" /> : <Eye size={14} className="text-emerald-600" />}</button>
                               <button onClick={e => { e.stopPropagation(); startEdit(r); }} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil size={14} className="text-gray-500" /></button>
                               <button onClick={e => { e.stopPropagation(); setDeleteConfirm(r.id); }} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
                             </div>
@@ -684,6 +698,7 @@ export default function RecetasPage() {
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
                               <h3 className="font-semibold text-gray-900">{r.nombre}</h3>
+                                {r.mostrar_en_ventas === false && <span className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded">No se vende</span>}
                               {r.tipo === 'compuesta' && r.composiciones && (
                                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
                                   {r.composiciones.map(c => `${c.cantidad}x ${c.receta_nombre}`).join(', ')}

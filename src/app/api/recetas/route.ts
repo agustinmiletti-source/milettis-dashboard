@@ -128,6 +128,7 @@ export async function POST(req: NextRequest) {
       precio_venta: body.precio_venta || 0, unidades_rinde: body.unidades_rinde || 1,
       unidades_vendidas_dia: body.unidades_vendidas_dia || 0, negocio_id: negocioId,
       equivale_a: body.equivale_a || 1, producto_base: body.producto_base || null,
+      mostrar_en_ventas: body.mostrar_en_ventas !== false,
       categoria_id: body.categoria_id || null,
     }).select().single();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -178,6 +179,7 @@ export async function PUT(req: NextRequest) {
       unidades_vendidas_dia: body.unidades_vendidas_dia || 0,
       categoria_id: body.categoria_id || null,
       equivale_a: body.equivale_a || 1, producto_base: body.producto_base || null,
+      mostrar_en_ventas: body.mostrar_en_ventas !== false,
     }).eq("id", body.id).eq('negocio_id', negocioId);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
@@ -243,6 +245,9 @@ export async function PATCH(req: NextRequest) {
     }
     if (body.categoria_id !== undefined) {
       updates.categoria_id = body.categoria_id || null;
+    }
+    if (body.mostrar_en_ventas !== undefined) {
+      updates.mostrar_en_ventas = !!body.mostrar_en_ventas;
     }
 
     if (Object.keys(updates).length === 0) {
