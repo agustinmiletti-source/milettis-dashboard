@@ -257,7 +257,8 @@ export default function ReportesPage() {
               </div>
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div>
-                  <h3 className="mb-2 text-sm font-semibold text-gray-700">Unidades por día de la semana</h3>
+                  <h3 className="text-sm font-semibold text-gray-700">Unidades por día de la semana</h3>
+                  <p className="mb-2 text-xs text-gray-400">Para planificar la producción: cociná más los días con más barra.</p>
                   <div className="space-y-2">
                     {detalle.dia.map((u, i) => (
                       <Barra key={i} label={DIAS[i]} right={`${u} u`} pct={(u / Math.max(...detalle.dia, 1)) * 100} />
@@ -311,19 +312,22 @@ export default function ReportesPage() {
             <p className="pt-1 text-xs text-gray-400">Tocá un producto para ver su análisis detallado.</p>
           </Card>
 
-          {/* Por día */}
-          <Card icon={<CalendarDays size={18} />} title="Ventas por día de la semana">
-            {porDia.map(d => (
-              <Barra key={d.dia} label={d.dia} right={`${fmt(d.ventas)} · ${d.cantidad}`} pct={(d.ventas / maxDia) * 100} />
-            ))}
-          </Card>
+          {/* Generales: se ocultan al buscar un producto (arriba se ve el detalle de ese producto) */}
+          {!productoSel && (
+            <>
+              <Card icon={<CalendarDays size={18} />} title="Ventas por día de la semana">
+                {porDia.map(d => (
+                  <Barra key={d.dia} label={d.dia} right={`${fmt(d.ventas)} · ${d.cantidad}`} pct={(d.ventas / maxDia) * 100} />
+                ))}
+              </Card>
 
-          {/* Por hora */}
-          <Card icon={<Clock size={18} />} title="Ventas por hora" full>
-            {porHora.length === 0 ? <Vacio /> : porHora.map(h => (
-              <Barra key={h.hora} label={`${String(h.hora).padStart(2, '0')}:00`} right={`${fmt(h.ventas)} · ${h.cantidad}`} pct={(h.ventas / maxHora) * 100} />
-            ))}
-          </Card>
+              <Card icon={<Clock size={18} />} title="Ventas por hora" full>
+                {porHora.length === 0 ? <Vacio /> : porHora.map(h => (
+                  <Barra key={h.hora} label={`${String(h.hora).padStart(2, '0')}:00`} right={`${fmt(h.ventas)} · ${h.cantidad}`} pct={(h.ventas / maxHora) * 100} />
+                ))}
+              </Card>
+            </>
+          )}
         </div>
       )}
     </div>
