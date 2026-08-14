@@ -106,7 +106,6 @@ export default function RecetasPage() {
   }
 
   async function calcularCostoComposicion() {
-    if (formMain.tipo !== 'compuesta') return;
     const compsValidos = formComps.filter(c => c.receta_id > 0);
     const ingsValidos = formIngs.filter(i => i.insumo_id > 0 && i.cantidad > 0);
 
@@ -138,9 +137,10 @@ export default function RecetasPage() {
 
   async function handleSave() {
     try {
-      const validIngs = formMain.tipo === 'simple' ? formIngs.filter(i => i.insumo_id && i.cantidad > 0) : [];
-      const validComps = formMain.tipo === 'compuesta' ? formComps.filter(c => c.receta_id > 0 && c.cantidad > 0) : [];
-      const payload = { ...formMain, ingredientes: validIngs, composiciones: validComps };
+      const validIngs = formIngs.filter(i => i.insumo_id && i.cantidad > 0);
+      const validComps = formComps.filter(c => c.receta_id > 0 && c.cantidad > 0);
+      const tipo = validComps.length > 0 ? 'compuesta' : 'simple';
+      const payload = { ...formMain, tipo, ingredientes: validIngs, composiciones: validComps };
       if (!validate(payload)) return;
 
       const isEdit = !!editing;
@@ -265,32 +265,8 @@ export default function RecetasPage() {
             </div>
             <div className="space-y-4">
               {/* Type toggle */}
-              <div className="border-b pb-4">
-                <label className="text-xs font-medium text-gray-500 mb-3 block">¿Cómo se arma esta receta?</label>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => { setFormMain({ ...formMain, tipo: 'simple' }); setFormComps([]); }}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition text-left ${
-                      formMain.tipo === 'simple'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Desde ingredientes
-                    <span className={`block text-[11px] font-normal ${formMain.tipo === 'simple' ? 'text-emerald-100' : 'text-gray-400'}`}>harina, manteca…</span>
-                  </button>
-                  <button
-                    onClick={() => { setFormMain({ ...formMain, tipo: 'compuesta' }); setFormIngs([]); }}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition text-left ${
-                      formMain.tipo === 'compuesta'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    A partir de una masa
-                    <span className={`block text-[11px] font-normal ${formMain.tipo === 'compuesta' ? 'text-emerald-100' : 'text-gray-400'}`}>usa una receta ya cargada</span>
-                  </button>
-                </div>
+              <div className="border-b pb-3">
+                <p className="text-xs text-gray-500">Una receta puede tener <b>ingredientes</b>, <b>una masa/base</b>, o <b>las dos cosas</b> (ej: masa + crema pastelera). El costo suma todo automáticamente.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -351,9 +327,9 @@ export default function RecetasPage() {
               </label>
 
               {/* Ingredientes section - for simple recipes and optionally for composed */}
-              {formMain.tipo === 'simple' && (
+              {(
                 <div>
-                  <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (hasta 20)</label>
+                  <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (opcional)</label>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {formIngs.map((ing, idx) => (
                       <div key={idx} className="flex gap-2 flex-wrap sm:flex-nowrap">
@@ -380,9 +356,9 @@ export default function RecetasPage() {
               )}
 
               {/* Composiciones section - for composed recipes */}
-              {formMain.tipo === 'compuesta' && (
+              {(
                 <div>
-                  <label className="text-xs font-medium text-gray-500 mb-1 block">¿De qué masa/base sale?</label>
+                  <label className="text-xs font-medium text-gray-500 mb-1 block">Masa / base (opcional)</label>
                   <p className="mb-2 text-[11px] text-gray-400">Elegí la masa y poné cuántas unidades lleva este producto (ej: surtidas = 6, individual = 1). El costo se calcula solo.</p>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {formComps.map((comp, idx) => (
