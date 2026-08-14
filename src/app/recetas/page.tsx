@@ -266,27 +266,29 @@ export default function RecetasPage() {
             <div className="space-y-4">
               {/* Type toggle */}
               <div className="border-b pb-4">
-                <label className="text-xs font-medium text-gray-500 mb-3 block">Tipo de Receta</label>
+                <label className="text-xs font-medium text-gray-500 mb-3 block">¿Cómo se arma esta receta?</label>
                 <div className="flex gap-3">
                   <button
                     onClick={() => { setFormMain({ ...formMain, tipo: 'simple' }); setFormComps([]); }}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition text-left ${
                       formMain.tipo === 'simple'
                         ? 'bg-emerald-600 text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   >
-                    Receta Simple
+                    Desde ingredientes
+                    <span className={`block text-[11px] font-normal ${formMain.tipo === 'simple' ? 'text-emerald-100' : 'text-gray-400'}`}>harina, manteca…</span>
                   </button>
                   <button
                     onClick={() => { setFormMain({ ...formMain, tipo: 'compuesta' }); setFormIngs([]); }}
-                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition ${
+                    className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition text-left ${
                       formMain.tipo === 'compuesta'
                         ? 'bg-emerald-600 text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   >
-                    Receta Compuesta
+                    A partir de una masa
+                    <span className={`block text-[11px] font-normal ${formMain.tipo === 'compuesta' ? 'text-emerald-100' : 'text-gray-400'}`}>usa una receta ya cargada</span>
                   </button>
                 </div>
               </div>
@@ -349,7 +351,7 @@ export default function RecetasPage() {
               </label>
 
               {/* Ingredientes section - for simple recipes and optionally for composed */}
-              {(formMain.tipo === 'simple' || formMain.tipo === 'compuesta') && (
+              {formMain.tipo === 'simple' && (
                 <div>
                   <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (hasta 20)</label>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -380,7 +382,8 @@ export default function RecetasPage() {
               {/* Composiciones section - for composed recipes */}
               {formMain.tipo === 'compuesta' && (
                 <div>
-                  <label className="text-xs font-medium text-gray-500 mb-2 block">Componentes de Receta</label>
+                  <label className="text-xs font-medium text-gray-500 mb-1 block">¿De qué masa/base sale?</label>
+                  <p className="mb-2 text-[11px] text-gray-400">Elegí la masa y poné cuántas unidades lleva este producto (ej: surtidas = 6, individual = 1). El costo se calcula solo.</p>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {formComps.map((comp, idx) => (
                       <div key={idx} className="flex gap-2 items-center">
@@ -394,12 +397,12 @@ export default function RecetasPage() {
                           }}
                           className="flex-1 min-w-[150px] border border-gray-200 rounded-lg px-3 py-2 text-sm"
                         >
-                          <option value="">Seleccionar receta...</option>
+                          <option value="">Elegí la masa/base…</option>
                           {recetas
                             .filter(r => (r.tipo || 'simple') === 'simple' && (!editing || r.id !== editing.id))
                             .map(r => (
                               <option key={r.id} value={r.id}>
-                                {r.nombre} ({fmt(r.costo_por_unidad)})
+                                {r.nombre} — rinde {r.unidades_rinde}, {fmt(r.costo_por_unidad)} c/u
                               </option>
                             ))}
                         </select>
@@ -413,7 +416,8 @@ export default function RecetasPage() {
                             setFormComps(n);
                             setTimeout(calcularCostoComposicion, 100);
                           }}
-                          placeholder="Cant."
+                          placeholder="Unid."
+                          title="Unidades de la masa que lleva este producto"
                           className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm"
                         />
                         <button
@@ -436,7 +440,7 @@ export default function RecetasPage() {
                       }}
                       className="text-sm text-emerald-600 hover:text-emerald-700 font-medium mt-2 block"
                     >
-                      + Agregar componente
+                      + Agregar otra masa/base
                     </button>
                   )}
 
