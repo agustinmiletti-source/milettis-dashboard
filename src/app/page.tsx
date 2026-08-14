@@ -71,6 +71,9 @@ function DashboardInner() {
   const [hoy, setHoy] = useState<{ total: number; cantidad: number; porMetodo: Record<string, number> } | null>(null);
   const [cajaInfo, setCajaInfo] = useState<{ abierta: boolean; esperado: number } | null>(null);
   const [topProductos, setTopProductos] = useState<{ nombre: string; unidades: number; ingresos: number }[]>([]);
+  const [comisionMP, setComisionMP] = useState(1.8);
+  useEffect(() => { try { const v = localStorage.getItem('milettis_comision_mp'); if (v) setComisionMP(Number(v) || 0); } catch { /* ignore */ } }, []);
+  function guardarComision(v: number) { setComisionMP(v); try { localStorage.setItem('milettis_comision_mp', String(v)); } catch { /* ignore */ } }
 
   useEffect(() => {
     fetch('/api/onboarding')
@@ -269,6 +272,39 @@ function DashboardInner() {
               color="blue"
               sub={`${Math.round((mesas.filter(m => m.estado === 'ocupada').length / mesas.length) * 100)}% ocupadas`} />
           )}
+        </div>
+      )}
+
+      {/* Ingreso neto tras comisión de Mercado Pago */}
+      {hasFinanzas && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="font-semibold text-gray-900">Ingreso neto (después de comisión MP)</h3>
+              <p className="text-sm text-gray-500">Asume que las ventas pasan por Mercado Pago posnet.</p>
+            </div>
+            <label className="flex items-center gap-1 text-sm text-gray-600">
+              Comisión MP
+              <input type="number" step="0.1" min="0" value={comisionMP}
+                onChange={e => guardarComision(Number(e.target.value) || 0)}
+                className="w-16 rounded-md border border-gray-300 px-2 py-1 text-sm" />
+              %
+            </label>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-gray-500">Ingresos brutos</p>
+              <p className="text-lg font-bold text-gray-900">{fmt(t!.ingresos)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">Comisión MP ({comisionMP}%)</p>
+              <p className="text-lg font-semibold text-red-600">- {fmt(t!.ingresos * comisionMP / 100)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">Neto que recibís</p>
+              <p className="text-lg font-bold text-emerald-700">{fmt(t!.ingresos * (1 - comisionMP / 100))}</p>
+            </div>
+          </div>
         </div>
       )}
 

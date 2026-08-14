@@ -108,6 +108,10 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
       toast.error('Agrega al menos un item');
       return;
     }
+    if (!metodo_pago) {
+      toast.error('Indicá el medio de pago antes de cerrar la venta');
+      return;
+    }
 
     const payload = {
       fecha_venta,
@@ -331,7 +335,7 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
           {/* Método de Pago */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
-              Método de Pago {canal === 'online' ? '(Requerido)' : '(Opcional)'}
+              Método de Pago <span className="text-red-500">(obligatorio)</span>
             </label>
             {canal === 'online' ? (
               // Online: Solo 2 métodos
