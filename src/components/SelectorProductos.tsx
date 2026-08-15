@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Plus, ChevronDown, ChevronLeft } from 'lucide-react';
+import { Plus, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface Receta {
   id: number;
@@ -9,6 +9,7 @@ interface Receta {
   categoria_id?: number;
   categoria_nombre?: string;
   categoria_emoji?: string;
+  subgrupo?: string;
 }
 
 interface Categoria {
@@ -33,6 +34,8 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
   const [customNombre, setCustomNombre] = useState('');
   const [customPrecio, setCustomPrecio] = useState('');
   const [cantidades, setCantidades] = useState<Record<number, number>>({});
+  const [openSubs, setOpenSubs] = useState<Set<string>>(new Set());
+  function toggleSub(s: string) { setOpenSubs(prev => { const n = new Set(prev); n.has(s) ? n.delete(s) : n.add(s); return n; }); }
 
   useEffect(() => {
     // Obtener categorías
@@ -89,6 +92,33 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
   const recetasCat = selectedCategoria ? getRecetasByCategoria(selectedCategoria.id) : [];
   const totalSel = recetasCat.reduce((s, r) => s + (cantidades[r.id] || 0), 0);
   const montoSel = recetasCat.reduce((s, r) => s + (cantidades[r.id] || 0) * r.precio_venta, 0);
+
+  // Dentro de la categoría: productos sueltos + subgrupos (mini-paneles desplegables)
+  const sinSub = filteredRecetas.filter(r => !r.subgrupo);
+  const subMap = new Map<string, Receta[]>();
+  for (const r of filteredRecetas) { const s = r.subgrupo; if (s) { if (!subMap.has(s)) subMap.set(s, []); subMap.get(s)!.push(r); } }
+  const subgruposList = Array.from(subMap.entries());
+  const buscando = searchReceta.trim() !== '';
+
+  function filaStepper(receta: Receta) {
+    const q = cantidades[receta.id] || 0;
+    return (
+      <div key={receta.id}
+        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-md border ${q > 0 ? 'bg-orange-50 border-orange-200' : 'bg-slate-50 border-transparent'}`}>
+        <div className="min-w-0">
+          <div className="font-medium text-slate-900 truncate">{receta.nombre}</div>
+          <div className="text-xs text-slate-600">${receta.precio_venta}</div>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button onClick={() => setQty(receta.id, -1)} disabled={q === 0}
+            className="w-8 h-8 rounded-md bg-slate-200 text-slate-700 text-lg font-bold leading-none disabled:opacity-40">−</button>
+          <span className="w-6 text-center font-semibold text-slate-900">{q}</span>
+          <button onClick={() => setQty(receta.id, 1)}
+            className="w-8 h-8 rounded-md bg-orange-500 text-white text-lg font-bold leading-none">+</button>
+        </div>
+      </div>
+    );
+  }
 
   function handleAddCustom() {
     if (!customNombre.trim() || !customPrecio.trim()) {
@@ -196,25 +226,28 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
                 {recetasCat.length === 0 ? 'No hay productos en esta categoría' : 'No hay coincidencias'}
               </p>
             ) : (
-              filteredRecetas.map(receta => {
-                const q = cantidades[receta.id] || 0;
-                return (
-                  <div key={receta.id}
-                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-md border ${q > 0 ? 'bg-orange-50 border-orange-200' : 'bg-slate-50 border-transparent'}`}>
-                    <div className="min-w-0">
-                      <div className="font-medium text-slate-900 truncate">{receta.nombre}</div>
-                      <div className="text-xs text-slate-600">${receta.precio_venta}</div>
+              <>
+                {sinSub.map(filaStepper)}
+                {subgruposList.map(([sub, prods]) => {
+                  const open = buscando || openSubs.has(sub);
+                  const selEnSub = prods.reduce((s, r) => s + (cantidades[r.id] || 0), 0);
+                  return (
+                    <div key={sub} className="rounded-md border border-slate-200 overflow-hidden">
+                      <button onClick={() => toggleSub(sub)}
+                        className="flex w-full items-center justify-between px-3 py-2 bg-slate-100 hover:bg-slate-200 transition-colors">
+                        <span className="font-medium text-slate-800">{sub}</span>
+                        <span className="flex items-center gap-2 text-xs text-slate-500">
+                          {selEnSub > 0
+                            ? <span className="rounded-full bg-orange-500 px-2 py-0.5 font-semibold text-white">{selEnSub}</span>
+                            : `${prods.length} opciones`}
+                          {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        </span>
+                      </button>
+                      {open && <div className="space-y-1 bg-white p-2">{prods.map(filaStepper)}</div>}
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button onClick={() => setQty(receta.id, -1)} disabled={q === 0}
-                        className="w-8 h-8 rounded-md bg-slate-200 text-slate-700 text-lg font-bold leading-none disabled:opacity-40">−</button>
-                      <span className="w-6 text-center font-semibold text-slate-900">{q}</span>
-                      <button onClick={() => setQty(receta.id, 1)}
-                        className="w-8 h-8 rounded-md bg-orange-500 text-white text-lg font-bold leading-none">+</button>
-                    </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </>
             )}
           </div>
 

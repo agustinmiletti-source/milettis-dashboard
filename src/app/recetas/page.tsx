@@ -22,7 +22,7 @@ interface Composicion {
 interface Receta {
   id: number; nombre: string; tipo?: string; costo_envase: number; otros_costos: number;
   precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number;
-  equivale_a?: number; producto_base?: string; mostrar_en_ventas?: boolean;
+  equivale_a?: number; producto_base?: string; mostrar_en_ventas?: boolean; subgrupo?: string;
   ingredientes: Ingrediente[]; composiciones?: Composicion[];
   costo_ingredientes: number; costo_total: number;
   costo_por_unidad: number; ganancia: number | null; margen: number | null;
@@ -45,7 +45,7 @@ export default function RecetasPage() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Receta | null>(null);
   const [adding, setAdding] = useState(false);
-  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number; categoria_id?: number; equivale_a: number; producto_base: string; mostrar_en_ventas: boolean }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '', mostrar_en_ventas: true });
+  const [formMain, setFormMain] = useState<{ nombre: string; tipo: 'simple' | 'compuesta'; costo_envase: number; otros_costos: number; precio_venta: number; unidades_rinde: number; unidades_vendidas_dia: number; categoria_id?: number; equivale_a: number; producto_base: string; mostrar_en_ventas: boolean; subgrupo: string }>({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '', mostrar_en_ventas: true, subgrupo: '' });
   const [formIngs, setFormIngs] = useState<{ insumo_id: number; cantidad: number; unidad: string }[]>([]);
   const [formComps, setFormComps] = useState<{ receta_id: number; cantidad: number }[]>([]);
   const [costoPrevio, setCostoPrevio] = useState<any>(null);
@@ -84,7 +84,7 @@ export default function RecetasPage() {
 
   function startAdd() {
     setAdding(true); setEditing(null);
-    setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '', mostrar_en_ventas: true });
+    setFormMain({ nombre: '', tipo: 'simple', costo_envase: 0, otros_costos: 0, precio_venta: 0, unidades_rinde: 1, unidades_vendidas_dia: 0, equivale_a: 1, producto_base: '', mostrar_en_ventas: true, subgrupo: '' });
     setFormIngs([]);
     setFormComps([]);
     setCostoPrevio(null);
@@ -99,7 +99,7 @@ export default function RecetasPage() {
 
   function startEdit(r: Receta) {
     setEditing(r); setAdding(false);
-    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia, categoria_id: (r as any).categoria_id, equivale_a: r.equivale_a || 1, producto_base: r.producto_base || '', mostrar_en_ventas: r.mostrar_en_ventas !== false });
+    setFormMain({ nombre: r.nombre, tipo: (r.tipo || 'simple') as 'simple' | 'compuesta', costo_envase: r.costo_envase, otros_costos: r.otros_costos, precio_venta: r.precio_venta, unidades_rinde: r.unidades_rinde, unidades_vendidas_dia: r.unidades_vendidas_dia, categoria_id: (r as any).categoria_id, equivale_a: r.equivale_a || 1, producto_base: r.producto_base || '', mostrar_en_ventas: r.mostrar_en_ventas !== false, subgrupo: r.subgrupo || '' });
     setFormIngs(r.ingredientes.map(i => ({ insumo_id: i.insumo_id, cantidad: i.cantidad, unidad: i.unidad })));
     setFormComps((r.composiciones || []).map(c => ({ receta_id: c.receta_id, cantidad: c.cantidad })));
     setCostoPrevio(null);
@@ -282,6 +282,15 @@ export default function RecetasPage() {
                       <option key={cat.id} value={cat.id}>{cat.emoji} {cat.nombre}</option>
                     ))}
                   </select>
+                </div>
+                <div className="col-span-2">
+                  <label className="text-xs font-medium text-gray-500">Subgrupo en Ventas (opcional)</label>
+                  <input list="subgrupos-list" value={formMain.subgrupo} onChange={e => setFormMain({ ...formMain, subgrupo: e.target.value })}
+                    placeholder="Ej: Facturas individuales" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1" />
+                  <datalist id="subgrupos-list">
+                    {Array.from(new Set(recetas.map(r => r.subgrupo).filter(Boolean))).map(s => <option key={s} value={s as string} />)}
+                  </datalist>
+                  <p className="mt-1 text-[11px] text-gray-400">Agrupa este producto dentro de su categoría en Ventas (se abre un mini-panel para elegir cantidades). Ej: &quot;Facturas individuales&quot;.</p>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-gray-500">Precio de Venta ($)</label>
