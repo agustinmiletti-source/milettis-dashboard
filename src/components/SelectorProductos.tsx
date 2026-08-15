@@ -20,7 +20,7 @@ interface Categoria {
 
 interface SelectorProductosProps {
   recetas: Receta[];
-  onSelectProduct: (item: { nombre: string; receta_id?: number; precio_unitario: number }) => void;
+  onSelectProduct: (item: { nombre: string; receta_id?: number; precio_unitario: number; cantidad?: number }) => void;
 }
 
 type SelectMode = 'closed' | 'categoria' | 'custom' | 'receta';
@@ -32,6 +32,7 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
   const [searchReceta, setSearchReceta] = useState('');
   const [customNombre, setCustomNombre] = useState('');
   const [customPrecio, setCustomPrecio] = useState('');
+  const [cantidades, setCantidades] = useState<Record<number, number>>({});
 
   useEffect(() => {
     // Obtener categorías
@@ -65,16 +66,29 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
       )
     : [];
 
-  function handleAddReceta(receta: Receta) {
-    onSelectProduct({
-      nombre: receta.nombre,
-      receta_id: receta.id,
-      precio_unitario: receta.precio_venta,
-    });
+  function setQty(id: number, delta: number) {
+    setCantidades(prev => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) + delta) }));
+  }
+
+  function cerrarCategoria() {
     setMode('closed');
     setSearchReceta('');
     setSelectedCategoria(null);
+    setCantidades({});
   }
+
+  function agregarSeleccion() {
+    const enCat = selectedCategoria ? getRecetasByCategoria(selectedCategoria.id) : [];
+    for (const r of enCat) {
+      const q = cantidades[r.id] || 0;
+      if (q > 0) onSelectProduct({ nombre: r.nombre, receta_id: r.id, precio_unitario: r.precio_venta, cantidad: q });
+    }
+    cerrarCategoria();
+  }
+
+  const recetasCat = selectedCategoria ? getRecetasByCategoria(selectedCategoria.id) : [];
+  const totalSel = recetasCat.reduce((s, r) => s + (cantidades[r.id] || 0), 0);
+  const montoSel = recetasCat.reduce((s, r) => s + (cantidades[r.id] || 0) * r.precio_venta, 0);
 
   function handleAddCustom() {
     if (!customNombre.trim() || !customPrecio.trim()) {
@@ -153,10 +167,7 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
         <div className="border border-slate-300 rounded-md p-3 space-y-2">
           <div className="flex items-center gap-2 justify-between mb-3">
             <button
-              onClick={() => {
-                setSelectedCategoria(null);
-                setSearchReceta('');
-              }}
+              onClick={() => { setSelectedCategoria(null); setSearchReceta(''); setCantidades({}); }}
               className="flex items-center gap-1 text-slate-600 hover:text-slate-900 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -165,16 +176,7 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
             <h3 className="font-medium text-slate-900">
               {selectedCategoria.emoji} {selectedCategoria.nombre}
             </h3>
-            <button
-              onClick={() => {
-                setMode('closed');
-                setSelectedCategoria(null);
-                setSearchReceta('');
-              }}
-              className="text-slate-500 hover:text-slate-700 font-bold"
-            >
-              ✕
-            </button>
+            <button onClick={cerrarCategoria} className="text-slate-500 hover:text-slate-700 font-bold">✕</button>
           </div>
 
           <input
@@ -186,26 +188,42 @@ export function SelectorProductos({ recetas, onSelectProduct }: SelectorProducto
             className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
           />
 
-          <div className="max-h-48 overflow-y-auto space-y-1">
+          <p className="text-xs text-slate-500">Poné la cantidad de cada uno y agregalos todos juntos.</p>
+
+          <div className="max-h-56 overflow-y-auto space-y-1">
             {filteredRecetas.length === 0 ? (
               <p className="text-slate-500 text-sm text-center py-2">
-                {getRecetasByCategoria(selectedCategoria.id).length === 0
-                  ? 'No hay productos en esta categoría'
-                  : 'No hay coincidencias'}
+                {recetasCat.length === 0 ? 'No hay productos en esta categoría' : 'No hay coincidencias'}
               </p>
             ) : (
-              filteredRecetas.map(receta => (
-                <button
-                  key={receta.id}
-                  onClick={() => handleAddReceta(receta)}
-                  className="w-full text-left px-3 py-2 rounded-md bg-slate-50 hover:bg-orange-50 transition-colors border border-transparent hover:border-orange-200"
-                >
-                  <div className="font-medium text-slate-900">{receta.nombre}</div>
-                  <div className="text-xs text-slate-600">${receta.precio_venta}</div>
-                </button>
-              ))
+              filteredRecetas.map(receta => {
+                const q = cantidades[receta.id] || 0;
+                return (
+                  <div key={receta.id}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-md border ${q > 0 ? 'bg-orange-50 border-orange-200' : 'bg-slate-50 border-transparent'}`}>
+                    <div className="min-w-0">
+                      <div className="font-medium text-slate-900 truncate">{receta.nombre}</div>
+                      <div className="text-xs text-slate-600">${receta.precio_venta}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button onClick={() => setQty(receta.id, -1)} disabled={q === 0}
+                        className="w-8 h-8 rounded-md bg-slate-200 text-slate-700 text-lg font-bold leading-none disabled:opacity-40">−</button>
+                      <span className="w-6 text-center font-semibold text-slate-900">{q}</span>
+                      <button onClick={() => setQty(receta.id, 1)}
+                        className="w-8 h-8 rounded-md bg-orange-500 text-white text-lg font-bold leading-none">+</button>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
+
+          {totalSel > 0 && (
+            <button onClick={agregarSeleccion}
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white px-4 py-2.5 rounded-md font-medium flex items-center justify-center gap-2">
+              <Plus className="w-4 h-4" /> Agregar {totalSel} producto{totalSel !== 1 ? 's' : ''} · ${montoSel.toLocaleString('es-AR')}
+            </button>
+          )}
         </div>
       )}
 

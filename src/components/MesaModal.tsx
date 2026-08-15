@@ -65,33 +65,27 @@ export function MesaModal({ mesa, onClose }: MesaModalProps) {
 
   const total = items.reduce((sum, item) => sum + item.subtotal, 0);
 
-  const handleAddItem = (product: { nombre: string; receta_id?: number; precio_unitario: number }) => {
-    // Check if item already exists
-    const existingIndex = items.findIndex((i) => i.receta_id === product.receta_id || i.nombre === product.nombre);
-
-    const newItem: Item = {
-      id: Date.now().toString(),
-      receta_id: product.receta_id,
-      nombre: product.nombre,
-      cantidad: 1,
-      precio_unitario: product.precio_unitario,
-      subtotal: product.precio_unitario,
-    };
-
-    let updatedItems: Item[];
-    if (existingIndex >= 0) {
-      // Update quantity
-      updatedItems = [...items];
-      updatedItems[existingIndex].cantidad += 1;
-      updatedItems[existingIndex].subtotal = updatedItems[existingIndex].cantidad * updatedItems[existingIndex].precio_unitario;
-    } else {
-      updatedItems = [...items, newItem];
-    }
-
-    setItems(updatedItems);
+  const handleAddItem = (product: { nombre: string; receta_id?: number; precio_unitario: number; cantidad?: number }) => {
+    const qty = product.cantidad && product.cantidad > 0 ? product.cantidad : 1;
+    setItems((prev) => {
+      const idx = prev.findIndex((i) => i.receta_id === product.receta_id || i.nombre === product.nombre);
+      let updated: Item[];
+      if (idx >= 0) {
+        updated = prev.map((it, i) => (i === idx
+          ? { ...it, cantidad: it.cantidad + qty, subtotal: (it.cantidad + qty) * it.precio_unitario }
+          : it));
+      } else {
+        updated = [...prev, {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          receta_id: product.receta_id, nombre: product.nombre,
+          cantidad: qty, precio_unitario: product.precio_unitario, subtotal: product.precio_unitario * qty,
+        }];
+      }
+      saveMesa(updated);
+      return updated;
+    });
     setShowSelector(false);
     toast.success('Producto agregado');
-    saveMesa(updatedItems);
   };
 
   const handleRemoveItem = (id: string) => {

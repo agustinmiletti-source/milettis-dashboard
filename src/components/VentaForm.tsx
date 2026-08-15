@@ -87,8 +87,8 @@ export function VentaForm({ venta, onSave, onCancel, canal = 'local' }: VentaFor
       .catch(() => {});
   }, []);
 
-  const handleAddItem = useCallback((item: { nombre: string; receta_id?: number; precio_unitario: number }) => {
-    setItems(prev => [...prev, { ...item, cantidad: 1 }]);
+  const handleAddItem = useCallback((item: { nombre: string; receta_id?: number; precio_unitario: number; cantidad?: number }) => {
+    setItems(prev => [...prev, { nombre: item.nombre, receta_id: item.receta_id, precio_unitario: item.precio_unitario, cantidad: item.cantidad && item.cantidad > 0 ? item.cantidad : 1 }]);
   }, []);
 
   const updateItem = (index: number, field: keyof VentaItem, value: any) => {
