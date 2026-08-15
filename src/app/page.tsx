@@ -40,6 +40,9 @@ const MESES_NOMBRE: Record<string, string> = {
   '07': 'Jul', '08': 'Ago', '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dic',
 };
 
+const METODOS = ['QR', 'Tarjeta de Debito', 'Tarjeta de Credito', 'Transferencia', 'Efectivo'];
+const COMIS_DEFAULT: Record<string, number> = { 'QR': 0.8, 'Tarjeta de Debito': 1.5, 'Tarjeta de Credito': 3.5, 'Transferencia': 0, 'Efectivo': 0 };
+
 function fmt(n: number) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n); }
 function fmtK(n: number) { return n >= 1000000 ? `$${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `$${(n / 1000).toFixed(0)}k` : `$${n}`; }
 function mesLabel(mes: string) { const [y, m] = mes.split('-'); return `${MESES_NOMBRE[m]} ${y.slice(2)}`; }
@@ -71,9 +74,25 @@ function DashboardInner() {
   const [hoy, setHoy] = useState<{ total: number; cantidad: number; porMetodo: Record<string, number> } | null>(null);
   const [cajaInfo, setCajaInfo] = useState<{ abierta: boolean; esperado: number } | null>(null);
   const [topProductos, setTopProductos] = useState<{ nombre: string; unidades: number; ingresos: number }[]>([]);
-  const [comisionMP, setComisionMP] = useState(1.8);
-  useEffect(() => { try { const v = localStorage.getItem('milettis_comision_mp'); if (v) setComisionMP(Number(v) || 0); } catch { /* ignore */ } }, []);
-  function guardarComision(v: number) { setComisionMP(v); try { localStorage.setItem('milettis_comision_mp', String(v)); } catch { /* ignore */ } }
+  // Comisión por medio de pago (editable, guardada en el navegador).
+  const [comisiones, setComisiones] = useState<Record<string, number>>(COMIS_DEFAULT);
+  const [ventasMes, setVentasMes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    try { const v = localStorage.getItem('milettis_comisiones_metodo'); if (v) setComisiones({ ...COMIS_DEFAULT, ...JSON.parse(v) }); } catch { /* ignore */ }
+    fetch('/api/ventas?filtro=mes')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        const byM: Record<string, number> = {};
+        for (const v of (d?.ventas || [])) { const m = v.metodo_pago || 'Sin especificar'; byM[m] = (byM[m] || 0) + (v.monto_total || 0); }
+        setVentasMes(byM);
+      })
+      .catch(() => {});
+  }, []);
+  function setComisionMetodo(m: string, val: number) {
+    const next = { ...comisiones, [m]: val };
+    setComisiones(next);
+    try { localStorage.setItem('milettis_comisiones_metodo', JSON.stringify(next)); } catch { /* ignore */ }
+  }
 
   useEffect(() => {
     fetch('/api/onboarding')
@@ -182,6 +201,17 @@ function DashboardInner() {
   const t = finanzas?.totales;
   const hasFinanzas = t && (t.ingresos > 0 || t.gastos > 0);
 
+  // Neto por medio de pago (ventas del mes): aplica la comisión de cada método.
+  const netoMetodos = (() => {
+    const keys = Array.from(new Set([...METODOS, ...Object.keys(ventasMes)]));
+    const rows = keys
+      .map(m => { const bruto = ventasMes[m] || 0; const com = comisiones[m] ?? 0; return { m, bruto, com, neto: bruto * (1 - com / 100) }; })
+      .filter(r => r.bruto > 0 || METODOS.includes(r.m));
+    const brutoTotal = rows.reduce((s, r) => s + r.bruto, 0);
+    const netoTotal = rows.reduce((s, r) => s + r.neto, 0);
+    return { rows, brutoTotal, netoTotal };
+  })();
+
   // Chart data for line/bar
   const finChartData = (finanzas?.meses || []).map(m => ({
     mes: mesLabel(m.mes),
@@ -275,35 +305,46 @@ function DashboardInner() {
         </div>
       )}
 
-      {/* Ingreso neto tras comisión de Mercado Pago */}
-      {hasFinanzas && (
+      {/* Ingreso neto por medio de pago (ventas del mes) */}
+      {netoMetodos.brutoTotal > 0 && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h3 className="font-semibold text-gray-900">Ingreso neto (después de comisión MP)</h3>
-              <p className="text-sm text-gray-500">Asume que las ventas pasan por Mercado Pago posnet.</p>
-            </div>
-            <label className="flex items-center gap-1 text-sm text-gray-600">
-              Comisión MP
-              <input type="number" step="0.1" min="0" value={comisionMP}
-                onChange={e => guardarComision(Number(e.target.value) || 0)}
-                className="w-16 rounded-md border border-gray-300 px-2 py-1 text-sm" />
-              %
-            </label>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <p className="text-xs text-gray-500">Ingresos brutos</p>
-              <p className="text-lg font-bold text-gray-900">{fmt(t!.ingresos)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500">Comisión MP ({comisionMP}%)</p>
-              <p className="text-lg font-semibold text-red-600">- {fmt(t!.ingresos * comisionMP / 100)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500">Neto que recibís</p>
-              <p className="text-lg font-bold text-emerald-700">{fmt(t!.ingresos * (1 - comisionMP / 100))}</p>
-            </div>
+          <h3 className="font-semibold text-gray-900">Ingreso neto por medio de pago (este mes)</h3>
+          <p className="mb-3 text-sm text-gray-500">Poné la comisión de cada medio; el neto se descuenta según cómo cobraste cada venta. Se guarda en este navegador.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-emerald-200 text-left text-xs uppercase text-emerald-700">
+                  <th className="py-2 pr-3">Medio</th>
+                  <th className="py-2 pr-3 text-right">Vendido</th>
+                  <th className="py-2 pr-3 text-center">Comisión %</th>
+                  <th className="py-2 text-right">Neto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {netoMetodos.rows.map(r => (
+                  <tr key={r.m} className="border-b border-emerald-100 last:border-0">
+                    <td className="py-2 pr-3 font-medium text-gray-800">{r.m}</td>
+                    <td className="py-2 pr-3 text-right text-gray-600">{fmt(r.bruto)}</td>
+                    <td className="py-2 pr-3 text-center">
+                      {METODOS.includes(r.m) ? (
+                        <input type="number" step="0.1" min="0" value={r.com}
+                          onChange={e => setComisionMetodo(r.m, Number(e.target.value) || 0)}
+                          className="w-16 rounded-md border border-gray-300 px-2 py-1 text-sm" />
+                      ) : <span className="text-gray-400">—</span>}
+                    </td>
+                    <td className="py-2 text-right font-semibold text-gray-900">{fmt(r.neto)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-emerald-300">
+                  <td className="py-2 pr-3 font-semibold text-gray-800">Total</td>
+                  <td className="py-2 pr-3 text-right text-gray-600">{fmt(netoMetodos.brutoTotal)}</td>
+                  <td className="py-2 pr-3 text-center text-xs text-red-600">- {fmt(netoMetodos.brutoTotal - netoMetodos.netoTotal)}</td>
+                  <td className="py-2 text-right text-lg font-bold text-emerald-700">{fmt(netoMetodos.netoTotal)}</td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
       )}
