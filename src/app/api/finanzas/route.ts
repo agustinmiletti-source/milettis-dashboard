@@ -116,43 +116,70 @@ export async function GET(req: NextRequest) {
 
     const { data: allGastos } = await supabase
       .from('gastos_mensuales')
-      .select('mes, monto, gasto_categoria_id, gastos_categorias(nombre, emoji)')
+      .select('mes, monto, gasto_categoria_id, gastos_categorias(nombre, emoji, tipo)')
       .eq('negocio_id', negocioId)
       .gte('mes', historicalRange.startMonth)
       .lte('mes', historicalRange.endMonth)
       .order('mes', { ascending: false });
 
-    const mesesMap: Record<string, { ingresos: number; gastos: number }> = {};
+    const { data: allCategoriasGasto } = await supabase
+      .from('gastos_categorias')
+      .select('id, nombre, emoji, tipo')
+      .eq('negocio_id', negocioId)
+      .order('nombre');
+
+    const emptyMes = () => ({ ingresos: 0, gastos: 0, fijos: 0, variables: 0 });
+    const mesesMap: Record<string, ReturnType<typeof emptyMes>> = {};
     for (const mes of listMonths(historicalRange.startMonth, historicalRange.endMonth)) {
-      mesesMap[mes] = { ingresos: 0, gastos: 0 };
+      mesesMap[mes] = emptyMes();
     }
 
     for (const i of allIngresos || []) {
       const cat = i.ingresos_categorias as any;
       if (SALES_CATEGORIES.includes(cat?.nombre)) continue;
-      if (!mesesMap[i.mes]) mesesMap[i.mes] = { ingresos: 0, gastos: 0 };
+      if (!mesesMap[i.mes]) mesesMap[i.mes] = emptyMes();
       mesesMap[i.mes].ingresos += i.monto || 0;
     }
 
     for (const v of allVentas) {
       if (!v.fecha_venta) continue;
       const mes = v.fecha_venta.substring(0, 7);
-      if (!mesesMap[mes]) mesesMap[mes] = { ingresos: 0, gastos: 0 };
+      if (!mesesMap[mes]) mesesMap[mes] = emptyMes();
       mesesMap[mes].ingresos += v.monto_total || 0;
     }
 
     for (const g of allGastos || []) {
-      if (!mesesMap[g.mes]) mesesMap[g.mes] = { ingresos: 0, gastos: 0 };
-      mesesMap[g.mes].gastos += g.monto || 0;
+      if (!mesesMap[g.mes]) mesesMap[g.mes] = emptyMes();
+      const cat = g.gastos_categorias as any;
+      const monto = g.monto || 0;
+      mesesMap[g.mes].gastos += monto;
+      if (cat?.tipo === 'fijo') mesesMap[g.mes].fijos += monto;
+      else mesesMap[g.mes].variables += monto;
     }
 
-    const meses = Object.entries(mesesMap).sort(([a], [b]) => a.localeCompare(b)).map(([mes, data]) => ({
-      mes,
-      ingresos: data.ingresos,
-      gastos: data.gastos,
-      resultado: data.ingresos - data.gastos,
-      margen: data.ingresos > 0 ? ((data.ingresos - data.gastos) / data.ingresos) * 100 : 0,
-    }));
+    const meses = Object.entries(mesesMap).sort(([a], [b]) => a.localeCompare(b)).map(([mes, data]) => {
+      const resultado = data.ingresos - data.gastos;
+      // Margen de contribución = lo que queda de cada peso vendido después de
+      // pagar los gastos variables. Es lo que "aporta" a cubrir los fijos.
+      const margenContribucion = data.ingresos - data.variables;
+      const margenContribucionPct = data.ingresos > 0 ? margenContribucion / data.ingresos : 0;
+      // Punto de equilibrio = cuánto hay que facturar para que el resultado sea 0.
+      const puntoEquilibrio = margenContribucionPct > 0 ? data.fijos / margenContribucionPct : 0;
+      return {
+        mes,
+        ingresos: data.ingresos,
+        gastos: data.gastos,
+        gastosFijos: data.fijos,
+        gastosVariables: data.variables,
+        resultado,
+        margen: data.ingresos > 0 ? (resultado / data.ingresos) * 100 : 0,
+        margenContribucion,
+        margenContribucionPct: margenContribucionPct * 100,
+        puntoEquilibrio,
+        sobrePuntoEquilibrio: data.ingresos - puntoEquilibrio,
+        estado: resultado >= 0 ? 'rentable' : 'debajo',
+      };
+    });
 
     const filteredMonths = new Set(listMonths(periodRange.startMonth, periodRange.endMonth));
     const filteredMeses = meses.filter(m => filteredMonths.has(m.mes));
@@ -183,14 +210,24 @@ export async function GET(req: NextRequest) {
       ingCategMap[key].total += v.monto_total || 0;
     }
 
-    const gasCategMap: Record<string, { nombre: string; emoji: string; total: number }> = {};
+    const gasCategMap: Record<string, { nombre: string; emoji: string; total: number; tipo: string }> = {};
+    let totalFijos = 0;
+    let totalVariables = 0;
     for (const g of allGastos || []) {
       if (!filteredMonths.has(g.mes)) continue;
       const cat = g.gastos_categorias as any;
       const key = cat?.nombre || 'Otros';
-      if (!gasCategMap[key]) gasCategMap[key] = { nombre: key, emoji: cat?.emoji || '📋', total: 0 };
+      const tipo = cat?.tipo === 'fijo' ? 'fijo' : 'variable';
+      if (!gasCategMap[key]) gasCategMap[key] = { nombre: key, emoji: cat?.emoji || '📋', total: 0, tipo };
       gasCategMap[key].total += g.monto || 0;
+      if (tipo === 'fijo') totalFijos += g.monto || 0;
+      else totalVariables += g.monto || 0;
     }
+
+    // Métricas de gestión del período seleccionado (usa filteredMeses).
+    const margenContribucion = totalIngresos - totalVariables;
+    const margenContribucionPct = totalIngresos > 0 ? (margenContribucion / totalIngresos) * 100 : 0;
+    const puntoEquilibrio = margenContribucionPct > 0 ? totalFijos / (margenContribucionPct / 100) : 0;
 
     const lastTwo = meses.filter(m => m.ingresos > 0 || m.gastos > 0).slice(-2);
     let crecimiento = 0;
@@ -214,13 +251,49 @@ export async function GET(req: NextRequest) {
       periodo,
       meses: filteredMeses,
       allMeses: meses,
-      totales: { ingresos: totalIngresos, gastos: totalGastos, resultado: totalResultado, margen: margenGeneral },
+      totales: {
+        ingresos: totalIngresos,
+        gastos: totalGastos,
+        resultado: totalResultado,
+        margen: margenGeneral,
+        fijos: totalFijos,
+        variables: totalVariables,
+        margenContribucion,
+        margenContribucionPct,
+        puntoEquilibrio,
+        sobrePuntoEquilibrio: totalIngresos - puntoEquilibrio,
+        estado: totalResultado >= 0 ? 'rentable' : 'debajo',
+      },
       topIngresos: Object.values(ingCategMap).sort((a, b) => b.total - a.total),
       topGastos: Object.values(gasCategMap).sort((a, b) => b.total - a.total),
+      categorias: allCategoriasGasto || [],
       crecimiento,
     });
   } catch (error) {
     console.error('GET /api/finanzas error:', error);
+    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  }
+}
+
+// PATCH: clasificar una categoría de gastos como fijo o variable.
+export async function PATCH(req: NextRequest) {
+  try {
+    const { supabase, negocioId } = await requireAuth();
+    const body = await req.json();
+    const id = Number(body.categoria_id);
+    const tipo = body.tipo === 'fijo' ? 'fijo' : 'variable';
+    if (!id) return NextResponse.json({ error: 'Falta categoria_id' }, { status: 400 });
+
+    const { error } = await supabase
+      .from('gastos_categorias')
+      .update({ tipo })
+      .eq('id', id)
+      .eq('negocio_id', negocioId);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('PATCH /api/finanzas error:', error);
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
 }
