@@ -283,6 +283,15 @@ export default function GastosPage() {
                 </button>
                 {open && (
                   <div className="border-t border-gray-100 px-4 py-2">
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-100 py-2">
+                      <span className="text-xs text-gray-500">Clasificación de este tipo:</span>
+                      <div className="flex shrink-0 overflow-hidden rounded-md border border-gray-200">
+                        <button onClick={() => clasificarCategoria(cat.id, 'fijo')} disabled={savingClasif === cat.id}
+                          className={`px-3 py-1 text-xs font-medium ${cat.tipo === 'fijo' ? 'bg-slate-700 text-white' : 'bg-white text-gray-500'}`}>🏠 Fijo</button>
+                        <button onClick={() => clasificarCategoria(cat.id, 'variable')} disabled={savingClasif === cat.id}
+                          className={`px-3 py-1 text-xs font-medium ${cat.tipo !== 'fijo' ? 'bg-amber-500 text-white' : 'bg-white text-gray-500'}`}>🛒 Variable</button>
+                      </div>
+                    </div>
                     {cat.entradas.map(e => (
                       <div key={e.id} className="flex items-center justify-between gap-3 border-b border-gray-50 py-2 last:border-0">
                         <div className="min-w-0">
