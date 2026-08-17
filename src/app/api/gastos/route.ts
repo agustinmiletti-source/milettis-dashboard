@@ -75,6 +75,12 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Clasificación fijo/variable (a nivel categoría). Si viene, se aplica.
+      const clasif = body.clasificacion === 'fijo' ? 'fijo' : body.clasificacion === 'variable' ? 'variable' : null;
+      if (clasif && categoriaId) {
+        await supabase.from('gastos_categorias').update({ tipo: clasif }).eq('id', categoriaId).eq('negocio_id', negocioId);
+      }
+
       const fecha = String(body.fecha);
       const mes = fecha.substring(0, 7);
       const { data, error } = await supabase

@@ -11,6 +11,7 @@ interface GastoCategoria {
   id: number;
   nombre: string;
   emoji: string;
+  tipo: string;
   monto: number;
   gastoCount: number;
   entradas: Entrada[];
@@ -42,9 +43,13 @@ export default function GastosPage() {
   const [showFoto, setShowFoto] = useState(false);
 
   const [tipo, setTipo] = useState('');
+  const [clasif, setClasif] = useState<'fijo' | 'variable'>('variable');
   const [monto, setMonto] = useState('');
   const [fecha, setFecha] = useState(getHoy());
   const [notas, setNotas] = useState('');
+
+  const [showClasif, setShowClasif] = useState(false);
+  const [savingClasif, setSavingClasif] = useState<number | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -62,7 +67,28 @@ export default function GastosPage() {
     [categorias],
   );
   const totalMes = useMemo(() => conGastos.reduce((s, c) => s + c.monto, 0), [conGastos]);
+  const fijosMes = useMemo(() => conGastos.filter(c => c.tipo === 'fijo').reduce((s, c) => s + c.monto, 0), [conGastos]);
+  const variablesMes = useMemo(() => conGastos.filter(c => c.tipo !== 'fijo').reduce((s, c) => s + c.monto, 0), [conGastos]);
   const nombresTipos = useMemo(() => categorias.map(c => c.nombre), [categorias]);
+  const categoriasOrden = useMemo(() => [...categorias].sort((a, b) => a.nombre.localeCompare(b.nombre)), [categorias]);
+
+  async function clasificarCategoria(id: number, nuevoTipo: 'fijo' | 'variable') {
+    setSavingClasif(id);
+    // Optimista: reflejo el cambio al toque.
+    setCategorias(prev => prev.map(c => (c.id === id ? { ...c, tipo: nuevoTipo } : c)));
+    try {
+      const res = await fetch('/api/finanzas', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categoria_id: id, tipo: nuevoTipo }),
+      });
+      if (!res.ok) throw new Error('patch');
+    } catch {
+      toast.error('No se pudo actualizar');
+      load();
+    } finally {
+      setSavingClasif(null);
+    }
+  }
 
   async function agregarGasto() {
     if (!tipo.trim()) { toast.error('Escribí el tipo de gasto (ej: Verdulería)'); return; }
@@ -72,7 +98,7 @@ export default function GastosPage() {
       const res = await fetch('/api/gastos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ categoria_nombre: tipo.trim(), monto: Number(monto), fecha, notas }),
+        body: JSON.stringify({ categoria_nombre: tipo.trim(), clasificacion: clasif, monto: Number(monto), fecha, notas }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast.error(d.error || 'No se pudo cargar el gasto'); return; }
@@ -121,12 +147,56 @@ export default function GastosPage() {
       </div>
 
       {/* Total del mes */}
-      <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4">
-        <div className="rounded-lg bg-red-100 p-2 text-red-600"><DollarSign size={20} /></div>
-        <div>
-          <p className="text-sm text-gray-500">Total de gastos · {formatMes(mes)}</p>
-          <p className="text-2xl font-bold text-gray-900">{fmt(totalMes)}</p>
+      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="rounded-lg bg-red-100 p-2 text-red-600"><DollarSign size={20} /></div>
+          <div>
+            <p className="text-sm text-gray-500">Total de gastos · {formatMes(mes)}</p>
+            <p className="text-2xl font-bold text-gray-900">{fmt(totalMes)}</p>
+          </div>
         </div>
+        <div className="flex gap-2">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-500">🏠 Fijos</p>
+            <p className="text-sm font-bold text-slate-800">{fmt(fijosMes)}</p>
+          </div>
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+            <p className="text-[11px] font-medium text-amber-600">🛒 Variables</p>
+            <p className="text-sm font-bold text-amber-700">{fmt(variablesMes)}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Apartado: clasificar fijos y variables */}
+      <div className="rounded-xl border border-gray-200 bg-white">
+        <button onClick={() => setShowClasif(s => !s)} className="flex w-full items-center justify-between gap-3 p-4 text-left">
+          <div>
+            <p className="font-medium text-gray-900">Clasificar gastos fijos y variables</p>
+            <p className="text-xs text-gray-500">Marcá cada tipo de gasto. Se usa para el margen de contribución y el punto de equilibrio en Finanzas.</p>
+          </div>
+          {showClasif ? <ChevronUp size={18} className="shrink-0 text-gray-400" /> : <ChevronDown size={18} className="shrink-0 text-gray-400" />}
+        </button>
+        {showClasif && (
+          <div className="border-t border-gray-100 p-4">
+            {categoriasOrden.length === 0 ? (
+              <p className="text-sm text-gray-400">Todavía no hay tipos de gasto. Cargá uno arriba.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {categoriasOrden.map(c => (
+                  <div key={c.id} className="flex items-center justify-between gap-2 border-b border-gray-50 py-1.5 last:border-0">
+                    <span className="truncate text-sm text-gray-700">{c.emoji} {c.nombre}</span>
+                    <div className="flex shrink-0 overflow-hidden rounded-md border border-gray-200">
+                      <button onClick={() => clasificarCategoria(c.id, 'fijo')} disabled={savingClasif === c.id}
+                        className={`px-3 py-1 text-xs font-medium ${c.tipo === 'fijo' ? 'bg-slate-700 text-white' : 'bg-white text-gray-500'}`}>Fijo</button>
+                      <button onClick={() => clasificarCategoria(c.id, 'variable')} disabled={savingClasif === c.id}
+                        className={`px-3 py-1 text-xs font-medium ${c.tipo !== 'fijo' ? 'bg-amber-500 text-white' : 'bg-white text-gray-500'}`}>Variable</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Cargar gasto */}
@@ -164,7 +234,16 @@ export default function GastosPage() {
         </div>
         <input value={notas} onChange={e => setNotas(e.target.value)} placeholder="Nota (opcional)"
           className="mt-3 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
-        <p className="mt-2 text-xs text-amber-700">Si el tipo no existe, se crea solo. Si ya existe, se suma a ese grupo.</p>
+        <div className="mt-3 flex items-center gap-2">
+          <span className="text-xs text-gray-500">Clasificación:</span>
+          <div className="flex overflow-hidden rounded-md border border-gray-300">
+            <button type="button" onClick={() => setClasif('fijo')}
+              className={`px-3 py-1.5 text-xs font-medium ${clasif === 'fijo' ? 'bg-slate-700 text-white' : 'bg-white text-gray-500'}`}>🏠 Fijo</button>
+            <button type="button" onClick={() => setClasif('variable')}
+              className={`px-3 py-1.5 text-xs font-medium ${clasif === 'variable' ? 'bg-amber-500 text-white' : 'bg-white text-gray-500'}`}>🛒 Variable</button>
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-amber-700">Si el tipo no existe, se crea solo. Si ya existe, se suma a ese grupo (y queda con esta clasificación).</p>
       </div>
 
       {/* Grupos */}
@@ -189,7 +268,10 @@ export default function GastosPage() {
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="text-lg">{cat.emoji}</span>
                     <span className="truncate font-medium text-gray-900">{cat.nombre}</span>
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">{cat.gastoCount} carga{cat.gastoCount === 1 ? '' : 's'}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${cat.tipo === 'fijo' ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-700'}`}>
+                      {cat.tipo === 'fijo' ? '🏠 Fijo' : '🛒 Variable'}
+                    </span>
+                    <span className="hidden rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 sm:inline">{cat.gastoCount} carga{cat.gastoCount === 1 ? '' : 's'}</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="text-right">

@@ -18,6 +18,7 @@ export async function cargarGastoAdmin(
   negocioId: number,
   g: { tipo: string; monto: number; fecha: string },
   notas: string,
+  clasificacion?: 'fijo' | 'variable',
 ): Promise<void> {
   let categoriaId: number | null = null;
   const { data: existentes } = await admin
@@ -42,6 +43,11 @@ export async function cargarGastoAdmin(
       .select('id')
       .single();
     categoriaId = creada?.id ?? null;
+  }
+
+  // Clasificación fijo/variable (a nivel categoría), si la persona la indicó.
+  if (categoriaId && (clasificacion === 'fijo' || clasificacion === 'variable')) {
+    await admin.from('gastos_categorias').update({ tipo: clasificacion }).eq('id', categoriaId).eq('negocio_id', negocioId);
   }
 
   await admin.from('gastos_mensuales').insert({

@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
     action?: 'leer' | 'crear' | 'catalogo' | 'mercaderia';
     image?: string; mediaType?: string; texto?: string;
     tipo?: string; monto?: number; fecha?: string; detalle?: string; quien?: string;
+    clasificacion?: 'fijo' | 'variable';
     items?: ItemMercaderia[];
   };
   try {
@@ -65,7 +66,8 @@ export async function POST(req: NextRequest) {
       // El detalle va primero (es lo que se ve en el desglose de Gastos); el nombre entre paréntesis.
       const detalle = (body.detalle || '').trim();
       const notas = [detalle, quien ? `(${quien})` : ''].filter(Boolean).join(' ');
-      await cargarGastoAdmin(admin, negocioId, { tipo, monto, fecha }, notas);
+      const clasificacion = body.clasificacion === 'fijo' ? 'fijo' : body.clasificacion === 'variable' ? 'variable' : undefined;
+      await cargarGastoAdmin(admin, negocioId, { tipo, monto, fecha }, notas, clasificacion);
       return NextResponse.json({ ok: true });
     } catch (e) {
       console.error('gasto publico crear error', e);

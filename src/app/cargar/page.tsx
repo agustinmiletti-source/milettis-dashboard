@@ -42,6 +42,7 @@ export default function CargarGastoPage() {
   const [imgData, setImgData] = useState<{ dataUrl: string; mediaType: string } | null>(null);
   const [texto, setTexto] = useState('');
   const [tipo, setTipo] = useState('');
+  const [clasif, setClasif] = useState<'fijo' | 'variable'>('variable');
   const [monto, setMonto] = useState('');
   const [fecha, setFecha] = useState('');
   const [detalle, setDetalle] = useState('');
@@ -107,7 +108,7 @@ export default function CargarGastoPage() {
     try {
       const res = await fetch('/api/gastos/publico', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, action: 'crear', tipo: tipo.trim(), monto: Number(monto), fecha, detalle: detalle.trim(), quien }),
+        body: JSON.stringify({ token, action: 'crear', tipo: tipo.trim(), clasificacion: clasif, monto: Number(monto), fecha, detalle: detalle.trim(), quien }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setError(d.error || 'No se pudo guardar'); return; }
@@ -176,7 +177,7 @@ export default function CargarGastoPage() {
 
   function reset() {
     setPreview(null); setImgData(null); setTexto('');
-    setTipo(''); setMonto(''); setFecha(''); setDetalle('');
+    setTipo(''); setClasif('variable'); setMonto(''); setFecha(''); setDetalle('');
     setMercaImg(null); setMercaPreview(null); setMatches([]);
     setError(''); setStep('input');
   }
@@ -265,6 +266,20 @@ export default function CargarGastoPage() {
           <div>
             <label className="text-xs text-gray-500">Tipo de gasto</label>
             <input value={tipo} onChange={e => setTipo(e.target.value)} className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">¿Es un gasto fijo o variable?</label>
+            <div className="mt-1 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setClasif('fijo')}
+                className={`rounded-md border px-3 py-2 text-sm font-medium ${clasif === 'fijo' ? 'border-slate-700 bg-slate-700 text-white' : 'border-gray-300 bg-white text-gray-600'}`}>
+                🏠 Fijo
+              </button>
+              <button type="button" onClick={() => setClasif('variable')}
+                className={`rounded-md border px-3 py-2 text-sm font-medium ${clasif === 'variable' ? 'border-amber-500 bg-amber-500 text-white' : 'border-gray-300 bg-white text-gray-600'}`}>
+                🛒 Variable
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-gray-400">Fijo = todos los meses igual (alquiler, sueldos, servicios). Variable = cambia según las ventas (mercadería, packaging).</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
