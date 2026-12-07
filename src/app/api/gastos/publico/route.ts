@@ -5,11 +5,13 @@ import { extraerGasto } from '@/lib/gasto-ai';
 import { cargarGastoAdmin, getNegocioId } from '@/lib/gastos-admin';
 import { aplicarMercaderiaItems, type ItemMercaderia } from '@/lib/mercaderia-apply';
 
-// Carga de gastos SIN login, protegida por un token secreto en el link.
-// La usan personas de confianza (empleados) para cargar gastos/facturas desde el celular.
-// El token habilita SOLO `leer` y `crear`. `catalogo` y `mercaderia` exigen sesión real:
-// exponen la lista de precios de insumos y reescriben precios/stock, así que un link
-// compartido no alcanza para autorizarlas.
+// Carga de gastos SIN login, protegida por tokens secretos en el link.
+// Dos niveles:
+//   - GASTO_LINK_TOKEN       -> solo `leer` y `crear`. Es el link que se comparte con empleados.
+//   - MERCADERIA_LINK_TOKEN  -> además `catalogo` y `mercaderia`, que exponen la lista de
+//                               precios de insumos y reescriben precios y stock. Se comparte
+//                               solo con quien puede tocar costos; nunca con el link de carga.
+// Si falta MERCADERIA_LINK_TOKEN, esas dos acciones piden sesión iniciada en su lugar.
 export async function POST(req: NextRequest) {
   const expected = process.env.GASTO_LINK_TOKEN;
   if (!expected) {
@@ -30,12 +32,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Body inválido' }, { status: 400 });
   }
 
-  if (!body.token || body.token !== expected) {
+  const esperadoMercaderia = process.env.MERCADERIA_LINK_TOKEN;
+  const esLinkGasto = !!body.token && body.token === expected;
+  const esLinkMercaderia = !!esperadoMercaderia && body.token === esperadoMercaderia;
+
+  if (!esLinkGasto && !esLinkMercaderia) {
     return NextResponse.json({ error: 'Link inválido o vencido.' }, { status: 401 });
   }
 
-  // Las acciones privilegiadas no se conforman con el token compartido: exigen sesión.
+  // Las acciones privilegiadas aceptan el link de mercadería o una sesión iniciada,
+  // nunca el link de carga que se comparte con empleados.
   const denied = async (): Promise<NextResponse | null> => {
+    if (esLinkMercaderia) return null;
     try {
       await requireAuth();
       return null;
