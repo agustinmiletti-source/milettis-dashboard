@@ -4,7 +4,6 @@ import {
   PiggyBank,
   ShoppingBag,
   ShoppingCart,
-  Tag,
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,7 +24,6 @@ const appLinks: NavigationLink[] = [
   { href: '/inventario', label: 'Stock', icon: Warehouse },
   { href: '/compras', label: 'Lista de compras', icon: ShoppingBag },
   { href: '/finanzas', label: 'Finanzas', icon: PiggyBank, locked: true },
-  { href: '/calculadora', label: 'Calculadora de precios', icon: Tag, locked: true },
 ];
 
 export function getNavigationLinks(_role?: string | null) {

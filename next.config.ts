@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
       { source: "/gastos", destination: "/finanzas?tab=gastos", permanent: false },
       { source: "/caja", destination: "/cliente", permanent: false },
       { source: "/mezclas", destination: "/recetas?tab=mezclas", permanent: false },
+      { source: "/calculadora", destination: "/recetas?tab=calculadora", permanent: false },
+      { source: "/notas", destination: "/cliente", permanent: false },
+      { source: "/tareas", destination: "/cliente", permanent: false },
     ];
   },
 };

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { Calculator, Plus, Trash2, Store, Tag, Percent, Info, ArrowRight, Wallet } from 'lucide-react';
+import { FinanceGate } from '@/components/FinanceGate';
 
 // ---------- helpers ----------
 function fmt(n: number) {
@@ -64,7 +65,18 @@ function ReciboLinea({ label, valor, tipo }: { label: string; valor: number; tip
   );
 }
 
-export default function CalculadoraPage() {
+export default function CalculadoraTab() {
+  // El PIN del dueño viajaba en el layout de la ruta /calculadora. Al pasar a ser
+  // pestaña de /recetas el gate se aplica solo acá: Recetas sigue abierta para
+  // quien carga productos, y los precios por canal siguen pidiendo PIN.
+  return (
+    <FinanceGate>
+      <CalculadoraContenido />
+    </FinanceGate>
+  );
+}
+
+function CalculadoraContenido() {
   const [canales, setCanales] = useState<Canal[]>(CANALES_DEFAULT);
   const [productos, setProductos] = useState<Producto[]>([]);
   const [prodId, setProdId] = useState<string>('');
