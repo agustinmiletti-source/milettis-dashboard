@@ -14,7 +14,7 @@ interface Mezcla { id: number; nombre: string; insumo_id: number; }
 
 function fmt(n: number) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(n); }
 
-export default function MezclasPage() {
+export default function MezclasTab() {
   const [mezclas, setMezclas] = useState<Mezcla[]>([]);
   const [componentes, setComponentes] = useState<Componente[]>([]);
   const [insumos, setInsumos] = useState<Insumo[]>([]);

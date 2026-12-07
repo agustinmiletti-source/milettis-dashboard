@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
       { source: "/importar-mp", destination: "/finanzas?tab=gastos", permanent: false },
       { source: "/gastos", destination: "/finanzas?tab=gastos", permanent: false },
       { source: "/caja", destination: "/cliente", permanent: false },
+      { source: "/mezclas", destination: "/recetas?tab=mezclas", permanent: false },
     ];
   },
 };

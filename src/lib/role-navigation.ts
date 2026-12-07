@@ -1,6 +1,5 @@
 import {
   ClipboardList,
-  FlaskConical,
   Home,
   PiggyBank,
   ShoppingBag,
@@ -26,7 +25,6 @@ const appLinks: NavigationLink[] = [
   { href: '/inventario', label: 'Stock', icon: Warehouse },
   { href: '/compras', label: 'Lista de compras', icon: ShoppingBag },
   { href: '/finanzas', label: 'Finanzas', icon: PiggyBank, locked: true },
-  { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/calculadora', label: 'Calculadora de precios', icon: Tag, locked: true },
 ];
 

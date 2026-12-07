@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed, Package, Camera, Eye, EyeOff } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronUp, UtensilsCrossed, Package, Camera, Eye, EyeOff, FlaskConical } from 'lucide-react';
 import { RecetaFotoModal } from '@/components/RecetaFotoModal';
+import MezclasTab from '@/components/MezclasTab';
 import { toast } from 'sonner';
 import { RecetaSchema } from '@/lib/validation';
 import { useFormValidation } from '@/hooks/useFormValidation';
@@ -52,7 +53,15 @@ export default function RecetasPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const [loadingMenu, setLoadingMenu] = useState(false);
   const { errors, validate } = useFormValidation(RecetaSchema);
-  const [tab, setTab] = useState<'productos' | 'mercaderia'>('productos');
+  const [tab, setTab] = useState<'productos' | 'mercaderia' | 'mezclas'>('productos');
+
+  // Las mezclas ya no son una pantalla aparte: son una receta base que se usa en
+  // otras recetas, así que viven en esta misma ventana. /mezclas redirige acá con
+  // ?tab=mezclas; se lee después del montaje para no romper la hidratación.
+  useEffect(() => {
+    const pedido = new URLSearchParams(window.location.search).get('tab');
+    if (pedido === 'mercaderia' || pedido === 'mezclas') setTab(pedido);
+  }, []);
   const [showFoto, setShowFoto] = useState(false);
 
   const loadMenuCafe = useCallback(async () => {
@@ -192,7 +201,11 @@ export default function RecetasPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Recetas y Costos</h1>
           <p className="text-gray-500 text-sm">
-            {tab === 'productos' ? `${recetas.length} productos cargados` : 'Precios de tu mercadería'}
+            {tab === 'productos'
+              ? `${recetas.length} productos cargados`
+              : tab === 'mercaderia'
+                ? 'Precios de tu mercadería'
+                : 'Mezclas base que después usan otras recetas'}
           </p>
         </div>
         {tab === 'productos' && (
@@ -210,7 +223,7 @@ export default function RecetasPage() {
         )}
       </div>
 
-      {/* Pestañas: Productos (recetas + costos) y Mercadería (insumos + precios) */}
+      {/* Pestañas: Productos (recetas + costos), Mercadería (insumos y precios) y Mezclas (recetas base) */}
       <div className="flex gap-1 border-b border-gray-200">
         <button
           onClick={() => setTab('productos')}
@@ -228,9 +241,19 @@ export default function RecetasPage() {
         >
           <Package size={16} /> Mercadería
         </button>
+        <button
+          onClick={() => setTab('mezclas')}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition ${
+            tab === 'mezclas' ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+          }`}
+        >
+          <FlaskConical size={16} /> Mezclas
+        </button>
       </div>
 
       {tab === 'mercaderia' && <MercaderiaTab onChanged={load} />}
+
+      {tab === 'mezclas' && <MezclasTab />}
 
       {tab === 'productos' && (<>
 
