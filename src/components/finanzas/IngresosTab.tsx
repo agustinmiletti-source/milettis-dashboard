@@ -34,11 +34,6 @@ function formatMes(mes: string): string {
   return `${MESES_NOMBRE[month] || month} ${year}`;
 }
 
-function formatMesCorto(mes: string): string {
-  const [, month] = mes.split('-');
-  return (MESES_NOMBRE[month] || month).substring(0, 3);
-}
-
 function getCurrentMonth(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -202,7 +197,6 @@ export default function IngresosTab() {
   const resultadoMes = nuevoTotal - gastosDelMes;
 
   // Chart max value
-  const maxVal = Math.max(...comparacion.flatMap(c => [c.ingresos, c.gastos]), 1);
 
   return (
     <div className="space-y-6">
@@ -438,56 +432,10 @@ export default function IngresosTab() {
         </div>
       )}
 
-      {/* Comparison Chart */}
-      {comparacion.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border p-6">
-          <h2 className="font-semibold text-gray-900 mb-1">Ingresos vs Gastos</h2>
-          <p className="text-sm text-gray-500 mb-4">Comparación de los últimos meses</p>
-
-          <div className="flex items-end gap-4 h-56">
-            {comparacion.map(c => (
-              <div key={c.mes} className="flex-1 flex flex-col items-center gap-1">
-                {/* Result label */}
-                <span className={`text-xs font-bold ${c.resultado >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {c.resultado >= 0 ? '+' : ''}{(c.resultado / 1000).toFixed(0)}k
-                </span>
-                {/* Bars container */}
-                <div className="w-full flex gap-1 items-end h-44">
-                  {/* Ingresos bar */}
-                  <div className="flex-1 flex flex-col items-center">
-                    <span className="text-xs text-green-600 mb-1">{(c.ingresos / 1000).toFixed(0)}k</span>
-                    <div
-                      className="w-full bg-green-400 rounded-t-md transition-all"
-                      style={{ height: `${maxVal > 0 ? (c.ingresos / maxVal) * 100 : 0}%`, minHeight: c.ingresos > 0 ? '4px' : '0' }}
-                    />
-                  </div>
-                  {/* Gastos bar */}
-                  <div className="flex-1 flex flex-col items-center">
-                    <span className="text-xs text-red-500 mb-1">{(c.gastos / 1000).toFixed(0)}k</span>
-                    <div
-                      className="w-full bg-red-400 rounded-t-md transition-all"
-                      style={{ height: `${maxVal > 0 ? (c.gastos / maxVal) * 100 : 0}%`, minHeight: c.gastos > 0 ? '4px' : '0' }}
-                    />
-                  </div>
-                </div>
-                <span className="text-xs text-gray-500 mt-1">{formatMesCorto(c.mes)}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Legend */}
-          <div className="flex justify-center gap-6 mt-4 text-sm">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-green-400 rounded" />
-              <span className="text-gray-600">Ingresos</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-red-400 rounded" />
-              <span className="text-gray-600">Gastos</span>
-            </div>
-          </div>
-        </div>
-      )}
+      <p className="px-1 text-xs text-gray-400">
+        El comparativo mes a mes de ingresos y gastos está en{' '}
+        <a href="/finanzas" className="underline hover:text-gray-600">Resumen</a>.
+      </p>
 
       {/* Summary table if multiple months */}
       {comparacion.length > 1 && (
