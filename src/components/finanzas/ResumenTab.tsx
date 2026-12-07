@@ -72,7 +72,6 @@ function DashboardInner() {
   const [periodoVentas, setPeriodoVentas] = useState('diario');
   const [mesas, setMesas] = useState<Mesa[]>([]);
   const [hoy, setHoy] = useState<{ total: number; cantidad: number; porMetodo: Record<string, number> } | null>(null);
-  const [cajaInfo, setCajaInfo] = useState<{ abierta: boolean; esperado: number } | null>(null);
   const [topProductos, setTopProductos] = useState<{ nombre: string; unidades: number; ingresos: number }[]>([]);
   // Comisión por medio de pago (editable, guardada en el navegador).
   const [comisiones, setComisiones] = useState<Record<string, number>>(COMIS_DEFAULT);
@@ -155,14 +154,6 @@ function DashboardInner() {
           porMetodo[m] = (porMetodo[m] || 0) + (v.monto_total || 0);
         });
         setHoy({ total, cantidad: vs.length, porMetodo });
-      })
-      .catch(() => {});
-    fetch('/api/caja')
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        if (!d) return;
-        const ca = d.cajaAbierta;
-        setCajaInfo({ abierta: !!ca, esperado: ca ? (Number(ca.fondo_inicial) + (d.ventasEfectivo || 0)) : 0 });
       })
       .catch(() => {});
   }, []);
@@ -261,11 +252,6 @@ function DashboardInner() {
               </div>
             ))}
           </div>
-          <a href="/caja" className="rounded-lg border border-gray-200 px-4 py-2 text-sm hover:bg-gray-50">
-            {cajaInfo?.abierta
-              ? <span className="text-gray-700">Caja abierta · esperado <strong>{fmt(cajaInfo.esperado)}</strong></span>
-              : <span className="text-amber-700">Caja sin abrir →</span>}
-          </a>
         </div>
       </div>
 

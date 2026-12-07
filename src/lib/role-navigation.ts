@@ -1,5 +1,4 @@
 import {
-  Calculator,
   ClipboardList,
   FlaskConical,
   Home,
@@ -7,7 +6,6 @@ import {
   ShoppingBag,
   ShoppingCart,
   Tag,
-  Wallet,
   Warehouse,
   type LucideIcon,
 } from 'lucide-react';
@@ -24,11 +22,9 @@ export type NavigationLink = {
 const appLinks: NavigationLink[] = [
   { href: '/cliente', label: 'Inicio', icon: Home },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart },
-  { href: '/caja', label: 'Caja', icon: Calculator },
   { href: '/recetas', label: 'Recetas y Costos', icon: ClipboardList },
   { href: '/inventario', label: 'Stock', icon: Warehouse },
   { href: '/compras', label: 'Lista de compras', icon: ShoppingBag },
-  { href: '/gastos', label: 'Gastos', icon: Wallet },
   { href: '/finanzas', label: 'Finanzas', icon: PiggyBank, locked: true },
   { href: '/mezclas', label: 'Mezclas', icon: FlaskConical },
   { href: '/calculadora', label: 'Calculadora de precios', icon: Tag, locked: true },

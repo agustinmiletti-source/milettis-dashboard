@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   BookOpen,
   CalendarDays,
-  Calculator,
   ClipboardList,
   Package,
   PlusCircle,
@@ -121,9 +120,8 @@ export default function ClientePage() {
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <QuickAction href="/recetas" icon={<BookOpen size={20} />} label="Recetas y costos" helper="Cargá productos y recetas, y actualizá precios de mercadería. Se usan al cargar una venta." />
         <QuickAction href="/ventas" icon={<ShoppingCart size={20} />} label="Cargar venta" helper="Registrá cuánto vendiste." />
-        <QuickAction href="/caja" icon={<Calculator size={20} />} label="Caja" helper="Abrí la caja con el fondo del día y cerrala verificando el efectivo." />
-        <QuickAction href="/gastos" icon={<Wallet size={20} />} label="Cargar gasto" helper="Registrá gastos generales como luz, gas, alquiler, sueldos, seguros o servicios." />
-        <QuickAction href="/gastos" icon={<Package size={20} />} label="Cargar mercadería" helper="Registrá cuánto gastaste en carnicería, verdulería, lácteos, supermercado, envases u otros proveedores." />
+        <QuickAction href="/finanzas?tab=gastos" icon={<Wallet size={20} />} label="Cargar gasto" helper="Registrá gastos generales como luz, gas, alquiler, sueldos, seguros o servicios." />
+        <QuickAction href="/finanzas?tab=gastos" icon={<Package size={20} />} label="Cargar mercadería" helper="Registrá cuánto gastaste en carnicería, verdulería, lácteos, supermercado, envases u otros proveedores." />
         <QuickAction href="/inventario" icon={<Warehouse size={20} />} label="Actualizar stock" helper="Controlá cantidades disponibles. Esto no registra dinero gastado." />
       </section>
 

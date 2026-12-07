@@ -33,7 +33,7 @@ function fechaCorta(f: string | null) {
   return `${d}/${m}/${y.slice(2)}`;
 }
 
-export default function GastosPage() {
+export default function GastosCargaTab() {
   const [mes, setMes] = useState(getCurrentMonth());
   const [categorias, setCategorias] = useState<GastoCategoria[]>([]);
   const [loading, setLoading] = useState(true);

@@ -5,15 +5,16 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import ResumenTab from '@/components/finanzas/ResumenTab';
 import IngresosTab from '@/components/finanzas/IngresosTab';
 import GastosTab from '@/components/finanzas/GastosTab';
+import GastosCargaTab from '@/components/finanzas/GastosCargaTab';
 import AnalisisTab from '@/components/finanzas/AnalisisTab';
 import ImportarIngresos from '@/components/finanzas/ImportarIngresos';
 import ImportarMP from '@/components/finanzas/ImportarMP';
 
-// Una sola ventana para todo lo financiero. Antes eran seis entradas de menú
-// (Dashboard, Finanzas, Ingresos, Importar ingresos, Reportes, Importar MP) que
-// dibujaban los mismos datos dos veces. Las pantallas de importar no eran
-// pantallas: son acciones sobre los ingresos y los gastos, así que viven dentro
-// de su pestaña.
+// Una sola ventana para todo lo financiero. Antes eran siete entradas de menú
+// (Dashboard, Finanzas, Ingresos, Importar ingresos, Reportes, Importar MP y
+// Gastos) que dibujaban los mismos datos más de una vez. Las pantallas de
+// importar no eran pantallas: son acciones sobre los ingresos y los gastos, así
+// que viven dentro de su pestaña.
 const TABS = [
   { id: 'resumen', label: 'Resumen' },
   { id: 'ingresos', label: 'Ingresos' },
@@ -23,12 +24,22 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id'];
 
+// Gastos tenía dos pantallas separadas en el menú para la misma cosa: la carga
+// diaria y la vista del mes. Ahora son dos vistas de la misma pestaña.
+const GASTOS_VISTAS = [
+  { id: 'carga', label: 'Cargar y editar' },
+  { id: 'mes', label: 'Resumen del mes' },
+] as const;
+
+type GastosVista = (typeof GASTOS_VISTAS)[number]['id'];
+
 function FinanzasHub() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const param = searchParams.get('tab');
   const tab: TabId = (TABS.some(t => t.id === param) ? param : 'resumen') as TabId;
   const [importAbierto, setImportAbierto] = useState(false);
+  const [gastosVista, setGastosVista] = useState<GastosVista>('carga');
 
   const cambiar = (next: TabId) => {
     setImportAbierto(false);
@@ -78,7 +89,28 @@ function FinanzasHub() {
 
       {tab === 'gastos' && (
         <>
-          <GastosTab />
+          <div className="px-4 pt-4">
+            <div className="inline-flex gap-1 rounded-lg border border-gray-200 p-1" role="group" aria-label="Vista de gastos">
+              {GASTOS_VISTAS.map(v => (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={gastosVista === v.id}
+                  onClick={() => setGastosVista(v.id)}
+                  className={`touch-target shrink-0 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                    gastosVista === v.id
+                      ? 'bg-gray-900 text-white'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {gastosVista === 'carga' ? <GastosCargaTab /> : <GastosTab />}
+
           <section className="px-4 pb-4">
             <button
               type="button"

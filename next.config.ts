@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
       { source: "/reportes", destination: "/finanzas?tab=analisis", permanent: false },
       { source: "/importar-ingresos", destination: "/finanzas?tab=ingresos", permanent: false },
       { source: "/importar-mp", destination: "/finanzas?tab=gastos", permanent: false },
+      { source: "/gastos", destination: "/finanzas?tab=gastos", permanent: false },
+      { source: "/caja", destination: "/cliente", permanent: false },
     ];
   },
 };
