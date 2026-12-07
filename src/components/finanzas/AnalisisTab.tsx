@@ -44,7 +44,7 @@ function downloadCSV(filename: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(url);
 }
 
-export default function ReportesPage() {
+export default function AnalisisTab() {
   const [periodo, setPeriodo] = useState<'semana' | 'mes' | 'rango'>('semana');
   const [desde, setDesde] = useState(inicioMes());
   const [hasta, setHasta] = useState(hoyISO());

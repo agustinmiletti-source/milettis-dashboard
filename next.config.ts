@@ -3,6 +3,16 @@ import path from "node:path";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve("."),
+  // Las rutas viejas del bloque financiero ahora son pestañas de /finanzas.
+  // Se mantienen para no romper enlaces guardados ni el menú de accesos directos.
+  async redirects() {
+    return [
+      { source: "/ingresos", destination: "/finanzas?tab=ingresos", permanent: false },
+      { source: "/reportes", destination: "/finanzas?tab=analisis", permanent: false },
+      { source: "/importar-ingresos", destination: "/finanzas?tab=ingresos", permanent: false },
+      { source: "/importar-mp", destination: "/finanzas?tab=gastos", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

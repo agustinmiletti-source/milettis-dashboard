@@ -63,7 +63,7 @@ function fmt(n: number) { return '$' + n.toLocaleString('es-AR', { maximumFracti
 const CANALES_AUTO = ['Ventas en Local', 'Ventas Online'];
 const esCanalAuto = (nombre: string) => CANALES_AUTO.includes(nombre);
 
-export default function IngresosPage() {
+export default function IngresosTab() {
   const [mes, setMes] = useState(getCurrentMonth());
   const [categorias, setCategorias] = useState<IngresoCategoria[]>([]);
   const [totalMes, setTotalMes] = useState(0);

@@ -22,7 +22,7 @@ async function resizeImage(file: File, maxDim = 1500, quality = 0.75): Promise<{
   return { dataUrl: canvas.toDataURL('image/jpeg', quality), mediaType: 'image/jpeg' };
 }
 
-export default function ImportarIngresosPage() {
+export default function ImportarIngresos() {
   const [step, setStep] = useState<'input' | 'loading' | 'review' | 'done'>('input');
   const [busy, setBusy] = useState(false);
   const [canal, setCanal] = useState('');

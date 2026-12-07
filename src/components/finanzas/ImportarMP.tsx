@@ -15,7 +15,7 @@ interface Item {
 
 const getMes = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; };
 
-export default function ImportarMPPage() {
+export default function ImportarMP() {
   const [step, setStep] = useState<'upload' | 'loading' | 'review' | 'done'>('upload');
   const [items, setItems] = useState<Item[]>([]);
   const [tipos, setTipos] = useState<string[]>([]);
