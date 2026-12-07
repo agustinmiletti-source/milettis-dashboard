@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseAdmin } from '@/lib/supabase-admin';
+import { requireAuth } from '@/lib/auth';
 import { extraerGasto } from '@/lib/gasto-ai';
 import { cargarGastoAdmin, getNegocioId } from '@/lib/gastos-admin';
 import { aplicarMercaderiaItems, type ItemMercaderia } from '@/lib/mercaderia-apply';
 
 // Carga de gastos SIN login, protegida por un token secreto en el link.
 // La usan personas de confianza (empleados) para cargar gastos/facturas desde el celular.
-// Solo permite AGREGAR gastos; no expone ninguna otra información.
+// El token habilita SOLO `leer` y `crear`. `catalogo` y `mercaderia` exigen sesión real:
+// exponen la lista de precios de insumos y reescriben precios/stock, así que un link
+// compartido no alcanza para autorizarlas.
 export async function POST(req: NextRequest) {
   const expected = process.env.GASTO_LINK_TOKEN;
   if (!expected) {
@@ -30,6 +33,16 @@ export async function POST(req: NextRequest) {
   if (!body.token || body.token !== expected) {
     return NextResponse.json({ error: 'Link inválido o vencido.' }, { status: 401 });
   }
+
+  // Las acciones privilegiadas no se conforman con el token compartido: exigen sesión.
+  const denied = async (): Promise<NextResponse | null> => {
+    try {
+      await requireAuth();
+      return null;
+    } catch {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+  };
 
   // 1) Leer una foto/texto con IA y devolver lo detectado (no persiste).
   if (body.action === 'leer') {
@@ -75,8 +88,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 3) Catálogo para emparejar mercadería (insumos + categorías).
+  // 3) Catálogo para emparejar mercadería (insumos + categorías). Exige sesión.
   if (body.action === 'catalogo') {
+    const sinSesion = await denied();
+    if (sinSesion) return sinSesion;
     try {
       const admin = createSupabaseAdmin();
       const negocioId = await getNegocioId(admin);
@@ -91,8 +106,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 4) Aplicar mercadería (actualizar precios / crear insumos / sumar stock).
+  // 4) Aplicar mercadería (actualizar precios / crear insumos / sumar stock). Exige sesión.
   if (body.action === 'mercaderia') {
+    const sinSesion = await denied();
+    if (sinSesion) return sinSesion;
     const items = Array.isArray(body.items) ? body.items : [];
     if (!items.length) return NextResponse.json({ error: 'Nada para actualizar' }, { status: 400 });
     try {
