@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import ResumenTab from '@/components/finanzas/ResumenTab';
+import PreguntarTab from '@/components/finanzas/PreguntarTab';
 import IngresosTab from '@/components/finanzas/IngresosTab';
 import GastosTab from '@/components/finanzas/GastosTab';
 import GastosCargaTab from '@/components/finanzas/GastosCargaTab';
@@ -17,6 +18,7 @@ import ImportarMP from '@/components/finanzas/ImportarMP';
 // que viven dentro de su pestaña.
 const TABS = [
   { id: 'resumen', label: 'Resumen' },
+  { id: 'preguntar', label: 'Preguntar' },
   { id: 'ingresos', label: 'Ingresos' },
   { id: 'gastos', label: 'Gastos' },
   { id: 'analisis', label: 'Análisis' },
@@ -70,6 +72,8 @@ function FinanzasHub() {
       </div>
 
       {tab === 'resumen' && <ResumenTab />}
+
+      {tab === 'preguntar' && <PreguntarTab />}
 
       {tab === 'ingresos' && (
         <>
