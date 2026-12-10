@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2, Save, X, Search, Package } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ImportarCosteo } from '@/components/ImportarCosteo';
 
 interface Insumo {
   id: number;
@@ -168,12 +169,15 @@ export function MercaderiaTab({ onChanged }: { onChanged?: () => void }) {
         <p className="text-sm text-gray-500">
           Actualizá acá el precio de tu mercadería. El costo de cada producto que lo usa se recalcula solo.
         </p>
-        <button
-          onClick={() => setAdding(a => !a)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-        >
-          <Plus size={16} /> Agregar insumo
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <button
+            onClick={() => setAdding(a => !a)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          >
+            <Plus size={16} /> Agregar insumo
+          </button>
+          <ImportarCosteo onImported={afterChange} />
+        </div>
       </div>
 
       {adding && (
