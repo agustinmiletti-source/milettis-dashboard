@@ -1,3 +1,5 @@
+import { precioUnitarioInsumo } from './mezclas-costos';
+
 // Types matching Supabase schema
 export interface Categoria { id: number; nombre: string; emoji: string; }
 export interface Insumo {
@@ -14,11 +16,8 @@ export interface Receta {
 export interface RecetaIngrediente { id: number; receta_id: number; insumo_id: number; cantidad: number; unidad: string; }
 export interface PrecioHistorial { id: number; insumo_id: number; precio_anterior: number; precio_nuevo: number; fecha: string; }
 
+// La implementación vive en mezclas-costos.ts para que sea testeable sin
+// Supabase y para que exista una sola regla de precio unitario en el sistema.
 export function getPrecioUnitario(insumo: Insumo): number {
-  if (insumo.es_mezcla) return insumo.precio_presentacion;
-  if (!insumo.precio_presentacion || !insumo.cantidad) return 0;
-  if (insumo.unidad === 'kg' || insumo.unidad === 'l') {
-    return insumo.precio_presentacion / insumo.cantidad / 1000;
-  }
-  return insumo.precio_presentacion / insumo.cantidad;
+  return precioUnitarioInsumo(insumo);
 }

@@ -30,7 +30,7 @@ interface Receta {
   costo_por_unidad: number; ganancia: number | null; margen: number | null;
 }
 
-interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; unidad: string; }
+interface Insumo { id: number; nombre: string; precio_unitario: number; es_mezcla: number; unidad: string; gramos_totales?: number | null; }
 
 interface Categoria { id: number; nombre: string; emoji: string; orden: number; }
 
@@ -376,23 +376,55 @@ export default function RecetasPage() {
                 <div>
                   <label className="text-xs font-medium text-gray-500 mb-2 block">Ingredientes (opcional)</label>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {formIngs.map((ing, idx) => (
-                      <div key={idx} className="flex gap-2 flex-wrap sm:flex-nowrap">
-                        <select value={ing.insumo_id} onChange={e => { const n = [...formIngs]; n[idx].insumo_id = Number(e.target.value); setFormIngs(n); }} className="flex-1 min-w-[150px] border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                          <option value="">Seleccionar insumo...</option>
-                          {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
-                        </select>
-                        <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = e.target.value === '' ? 0 : Number(e.target.value); setFormIngs(n); }} placeholder="Cant." className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
-                        <select value={ing.unidad} onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }} className="w-16 border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                          <option value="g">g</option>
-                          <option value="kg">kg</option>
-                          <option value="ml">ml</option>
-                          <option value="l">l</option>
-                          <option value="u">u</option>
-                        </select>
-                        <button onClick={() => setFormIngs(formIngs.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg flex-shrink-0"><Trash2 size={14} className="text-red-400" /></button>
-                      </div>
-                    ))}
+                    {formIngs.map((ing, idx) => {
+                      const elegido = insumos.find(i => i.id === ing.insumo_id);
+                      const esMasaBase = !!elegido?.es_mezcla;
+                      return (
+                        <div key={idx}>
+                          <div className="flex gap-2 flex-wrap sm:flex-nowrap">
+                            <select
+                              value={ing.insumo_id}
+                              onChange={e => {
+                                const n = [...formIngs];
+                                const id = Number(e.target.value);
+                                n[idx].insumo_id = id;
+                                // Una masa base se mide en gramos: su precio es por gramo.
+                                if (insumos.find(i => i.id === id)?.es_mezcla) n[idx].unidad = 'g';
+                                setFormIngs(n);
+                              }}
+                              className="flex-1 min-w-[150px] border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                            >
+                              <option value="">Seleccionar insumo...</option>
+                              {insumos.map(i => (
+                                <option key={i.id} value={i.id}>
+                                  {i.nombre}{i.es_mezcla ? ` · masa base${i.gramos_totales ? ` (${i.gramos_totales} g)` : ''}` : ''}
+                                </option>
+                              ))}
+                            </select>
+                            <input type="number" value={ing.cantidad || ''} onChange={e => { const n = [...formIngs]; n[idx].cantidad = e.target.value === '' ? 0 : Number(e.target.value); setFormIngs(n); }} placeholder={esMasaBase ? 'Gramos' : 'Cant.'} className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                            <select
+                              value={esMasaBase ? 'g' : ing.unidad}
+                              disabled={esMasaBase}
+                              title={esMasaBase ? 'Una masa base se carga siempre en gramos' : undefined}
+                              onChange={e => { const n = [...formIngs]; n[idx].unidad = e.target.value; setFormIngs(n); }}
+                              className={`w-16 border rounded-lg px-3 py-2 text-sm ${esMasaBase ? 'bg-gray-50 text-gray-500 border-gray-200' : 'border-gray-200'}`}
+                            >
+                              <option value="g">g</option>
+                              <option value="kg">kg</option>
+                              <option value="ml">ml</option>
+                              <option value="l">l</option>
+                              <option value="u">u</option>
+                            </select>
+                            <button onClick={() => setFormIngs(formIngs.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg flex-shrink-0"><Trash2 size={14} className="text-red-400" /></button>
+                          </div>
+                          {esMasaBase && (
+                            <p className="mt-1 text-[11px] text-emerald-700">
+                              Masa base: rinde {elegido?.gramos_totales ? `${elegido.gramos_totales} g` : 'sin componentes cargados'} · {fmtDec(elegido?.precio_unitario || 0)}/g
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                   {formIngs.length < 20 && (
                     <button onClick={() => setFormIngs([...formIngs, { insumo_id: 0, cantidad: 0, unidad: 'g' }])} className="text-sm text-emerald-600 hover:text-emerald-700 font-medium mt-2 block">+ Agregar ingrediente</button>
