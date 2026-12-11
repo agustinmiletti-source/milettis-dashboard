@@ -102,3 +102,48 @@ test('un canal con tasa 100% deja la ganancia en negativo sin explotar', () => {
   assert.equal(d.totalCanal, 1000);
   assert.equal(d.ganancia, 0);
 });
+
+// ---------- matriz plato × canal ----------
+import { matrizPlatoCanal } from '../../src/lib/canales-precio.ts';
+
+const PLATOS = [
+  { id: 1, nombre: 'Caesar con pollo', precio_venta: 1000, costo_por_unidad: 400 },
+  { id: 2, nombre: 'Sin precio', precio_venta: 0, costo_por_unidad: 400 },
+  { id: 3, nombre: 'Sin costo', precio_venta: 900, costo_por_unidad: 0 },
+];
+
+test('la matriz arma una fila por plato y una celda por canal', () => {
+  const filas = matrizPlatoCanal(PLATOS, [MOSTRADOR, canal()], SIN_COSTOS);
+
+  assert.equal(filas.length, 3);
+  assert.equal(filas[0].celdas.length, 2);
+  assert.equal(filas[0].celdas[0].canalId, 'mostrador');
+  assert.equal(filas[0].celdas[1].canalId, 'pedidosya');
+});
+
+test('en el mostrador la celda es precio menos costo', () => {
+  const filas = matrizPlatoCanal([PLATOS[0]], [MOSTRADOR], SIN_COSTOS);
+  assert.equal(filas[0].celdas[0].ganancia, 600);
+  assert.ok(Math.abs(filas[0].celdas[0].pctGanancia - 0.6) < 1e-9);
+});
+
+test('en un canal con comisión la celda descuenta la tasa', () => {
+  const filas = matrizPlatoCanal([PLATOS[0]], [canal()], SIN_COSTOS);
+  // 1000 * (1 - 0,3025) - 400
+  assert.ok(Math.abs(filas[0].celdas[0].ganancia - 297.5) < 1e-9);
+  assert.ok(Math.abs(filas[0].celdas[0].pctGanancia - 0.2975) < 1e-9);
+});
+
+test('un plato sin precio o sin costo queda incompleto y sin celdas', () => {
+  const filas = matrizPlatoCanal(PLATOS, [MOSTRADOR], SIN_COSTOS);
+  assert.equal(filas[1].incompleto, true);
+  assert.deepEqual(filas[1].celdas, []);
+  assert.equal(filas[2].incompleto, true);
+  assert.deepEqual(filas[2].celdas, []);
+});
+
+test('la matriz respeta los costos propios (envase, impuesto, fijo por unidad)', () => {
+  const filas = matrizPlatoCanal([PLATOS[0]], [MOSTRADOR], { envase: 50, impVenta: 10, fijoMensual: 30000, unidadesMes: 1000 });
+  // 1000 - 400 - 100 (10%) - 50 - 30
+  assert.equal(filas[0].celdas[0].ganancia, 420);
+});

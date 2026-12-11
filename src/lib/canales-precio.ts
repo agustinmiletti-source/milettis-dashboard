@@ -113,3 +113,37 @@ export function desgloseCanal(opciones: {
     pctGanancia: precio > 0 ? ganancia / precio : 0,
   };
 }
+
+export type PlatoCanal = {
+  id: number;
+  nombre: string;
+  precio: number;
+  costo: number;
+  incompleto: boolean;
+  celdas: { canalId: string; ganancia: number; pctGanancia: number }[];
+};
+
+// Matriz plana de "ganancia por plato y canal": una fila por receta con precio y
+// costo, y una celda por canal con lo que te queda y el margen sobre el precio.
+// Si al plato le falta precio o costo, no se inventan números: se marca
+// incompleto y esa fila queda sin celdas.
+export function matrizPlatoCanal(
+  platos: { id: number; nombre: string; precio_venta: number | null; costo_por_unidad: number }[],
+  canales: Canal[],
+  costos: CostosReales
+): PlatoCanal[] {
+  return (platos ?? []).map(plato => {
+    const precio = Number(plato?.precio_venta) || 0;
+    const costo = Number(plato?.costo_por_unidad) || 0;
+    const incompleto = precio <= 0 || costo <= 0;
+
+    const celdas = incompleto
+      ? []
+      : canales.map(canal => {
+        const d = desgloseCanal({ precio, canal, costoProducto: costo, costos });
+        return { canalId: canal.id, ganancia: d.ganancia, pctGanancia: d.pctGanancia };
+      });
+
+    return { id: plato.id, nombre: plato.nombre, precio, costo, incompleto, celdas };
+  });
+}
