@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calculator, Plus, Trash2, Store, Tag, Percent, Info, ArrowRight, Wallet } from 'lucide-react';
 import { FinanceGate } from '@/components/FinanceGate';
-import { desgloseCanal, precioSugerido, tasaEfectiva } from '@/lib/canales-precio';
+import { desgloseCanal, matrizPlatoCanal, precioSugerido, tasaEfectiva } from '@/lib/canales-precio';
 
 // ---------- helpers ----------
 function fmt(n: number) {
@@ -185,6 +185,12 @@ function CalculadoraContenido() {
     return { canal, sugerido, desglose };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [canales, preciosCanal, modo, base, C, m, redondeo, costos]);
+
+  // Matriz plato × canal: mismo cálculo que la simulación, para todas las recetas.
+  const filasMatriz = useMemo(
+    () => matrizPlatoCanal(productos, canales, costos),
+    [productos, canales, costos]
+  );
 
   // Sección: ganancia real (descuenta comisión + impuestos venta + costo + envase + costo fijo)
   const realRes = useMemo(() => {
@@ -465,6 +471,73 @@ function CalculadoraContenido() {
             </table>
           </div>
         </div>
+      </div>
+
+      {/* Matriz plato × canal */}
+      <div className="rounded-xl border border-gray-200 bg-white p-4">
+        <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-700">
+          <Store size={16} /> Ganancia por plato y canal
+        </h2>
+        <p className="mb-3 text-xs text-gray-500">
+          Cuánto te queda de cada receta en cada canal, con su precio de lista. No usa ventas: sirve para
+          decidir dónde conviene vender cada plato.
+        </p>
+
+        {filasMatriz.length === 0 ? (
+          <p className="text-sm text-gray-500">Todavía no hay recetas con precio cargado.</p>
+        ) : (
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-white">
+                <tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-400">
+                  <th className="py-2 pr-3 font-medium">Plato</th>
+                  <th className="py-2 pr-3 font-medium">Precio</th>
+                  <th className="py-2 pr-3 font-medium">Costo</th>
+                  {canales.map(c => (
+                    <th key={c.id} className="py-2 pr-3 font-medium">{c.nombre}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filasMatriz.map(fila => (
+                  <tr key={fila.id} className="border-b border-gray-50 last:border-0">
+                    <td className="py-2 pr-3 font-medium text-gray-800">
+                      {fila.nombre}
+                      {fila.incompleto && (
+                        <span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700">costo incompleto</span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 text-gray-600">{fmt(fila.precio)}</td>
+                    <td className="py-2 pr-3 text-gray-600">{fmt(fila.costo)}</td>
+                    {canales.map(c => {
+                      const celda = fila.celdas.find(x => x.canalId === c.id);
+                      return (
+                        <td key={c.id} className="py-2 pr-3">
+                          {celda ? (
+                            <>
+                              <span className={celda.ganancia >= 0 ? 'text-gray-800' : 'text-red-600'}>
+                                {fmt(celda.ganancia)}
+                              </span>
+                              <br />
+                              <span className={`text-xs ${celda.pctGanancia >= 0 ? 'text-gray-400' : 'text-red-500'}`}>
+                                {pct(celda.pctGanancia)}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-gray-300">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-2 text-xs text-gray-400">
+          Celda = precio de lista − comisión del canal − IVA sobre la comisión − tus impuestos, envase y costo fijo por unidad − costo del plato.
+        </p>
       </div>
 
       {/* Ganancia real por producto */}
