@@ -105,3 +105,24 @@ test('mezclas de otras mezclas no se mezclan entre sí', () => {
   assert.equal(resultado[1].gramos, 900);
   assert.equal(resultado[1].costo, 1800);
 });
+
+// ---------- regla de precio unitario (compartida con getPrecioUnitario) ----------
+import { precioUnitarioInsumo } from '../../src/lib/mezclas-costos.ts';
+
+test('precio unitario: kg y l se llevan a gramos y mililitros', () => {
+  assert.equal(precioUnitarioInsumo({ precio_presentacion: 1000, cantidad: 1, unidad: 'kg' }), 1);
+  assert.equal(precioUnitarioInsumo({ precio_presentacion: 1500, cantidad: 1.5, unidad: 'l' }), 1);
+  assert.equal(precioUnitarioInsumo({ precio_presentacion: 500, cantidad: 500, unidad: 'g' }), 1);
+  assert.equal(precioUnitarioInsumo({ precio_presentacion: 900, cantidad: 3, unidad: 'u' }), 300);
+});
+
+test('precio unitario: una masa base devuelve el costo por gramo guardado', () => {
+  assert.equal(precioUnitarioInsumo({ es_mezcla: true, precio_presentacion: 0.85, cantidad: 1, unidad: 'kg' }), 0.85);
+  assert.equal(precioUnitarioInsumo({ es_mezcla: 1, precio_presentacion: 2.5, cantidad: 1, unidad: 'kg' }), 2.5);
+});
+
+test('precio unitario: sin precio o sin cantidad devuelve 0, no Infinity', () => {
+  assert.equal(precioUnitarioInsumo({ precio_presentacion: 0, cantidad: 1, unidad: 'kg' }), 0);
+  assert.equal(precioUnitarioInsumo({ precio_presentacion: 1000, cantidad: 0, unidad: 'kg' }), 0);
+  assert.equal(precioUnitarioInsumo({}), 0);
+});
