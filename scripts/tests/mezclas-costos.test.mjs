@@ -126,3 +126,75 @@ test('precio unitario: sin precio o sin cantidad devuelve 0, no Infinity', () =>
   assert.equal(precioUnitarioInsumo({ precio_presentacion: 1000, cantidad: 0, unidad: 'kg' }), 0);
   assert.equal(precioUnitarioInsumo({}), 0);
 });
+
+// ---------- mezclas anidadas ----------
+import { resolverOrdenMezclas } from '../../src/lib/mezclas-costos.ts';
+
+test('una mezcla que usa otra mezcla toma el costo recién calculado, no el guardado', () => {
+  const resultado = calcularMezclas({
+    mezclas: [
+      { id: 1, nombre: 'Premezcla', insumo_id: 100 },
+      { id: 2, nombre: 'Masa pastafrola', insumo_id: 101 },
+    ],
+    componentes: [
+      { mezcla_id: 1, insumo_id: 10, gramos: 1000 },
+      { mezcla_id: 2, insumo_id: 100, gramos: 200 },   // 200 g de la premezcla
+      { mezcla_id: 2, insumo_id: 11, gramos: 100 },
+    ],
+    insumos: [
+      // El insumo espejo de la premezcla tiene un precio VIEJO guardado ($5/g).
+      { id: 100, es_mezcla: true, precio_presentacion: 5, cantidad: 1, unidad: 'kg' },
+      // Harina a $1 por gramo: la premezcla cuesta $1.000 y su gramo $1.
+      { id: 10, es_mezcla: false, precio_presentacion: 1000, cantidad: 1, unidad: 'kg' },
+      { id: 11, es_mezcla: false, precio_presentacion: 500, cantidad: 1000, unidad: 'g' },
+    ],
+  });
+
+  const premezcla = resultado.find(m => m.mezclaId === 1);
+  const pastafrola = resultado.find(m => m.mezclaId === 2);
+
+  assert.equal(premezcla.costoPorGramo, 1);
+  // 200 g × $1 (premezcla recalculada) + 100 g × $0,50 = $250, no $1.050.
+  assert.equal(pastafrola.costo, 250);
+  assert.ok(Math.abs(pastafrola.costoPorGramo - 250 / 300) < 1e-9);
+});
+
+test('el orden de cálculo pone las mezclas base antes que las que las usan', () => {
+  const { orden, ciclos } = resolverOrdenMezclas({
+    mezclas: [
+      { id: 2, nombre: 'Masa pastafrola', insumo_id: 101 },
+      { id: 1, nombre: 'Premezcla', insumo_id: 100 },
+    ],
+    componentes: [{ mezcla_id: 2, insumo_id: 100, gramos: 200 }],
+  });
+
+  assert.deepEqual(ciclos, []);
+  assert.deepEqual(orden, [1, 2]);
+});
+
+test('una mezcla no puede contenerse a sí misma', () => {
+  const { ciclos } = resolverOrdenMezclas({
+    mezclas: [{ id: 1, nombre: 'A', insumo_id: 100 }],
+    componentes: [{ mezcla_id: 1, insumo_id: 100, gramos: 100 }],
+  });
+  assert.deepEqual(ciclos, [1]);
+});
+
+test('un ciclo entre dos mezclas se detecta y no se calcula', () => {
+  const entrada = {
+    mezclas: [
+      { id: 1, nombre: 'A', insumo_id: 100 },
+      { id: 2, nombre: 'B', insumo_id: 101 },
+    ],
+    componentes: [
+      { mezcla_id: 1, insumo_id: 101, gramos: 100 },
+      { mezcla_id: 2, insumo_id: 100, gramos: 100 },
+    ],
+  };
+  const { ciclos } = resolverOrdenMezclas(entrada);
+  assert.deepEqual(ciclos.sort(), [1, 2]);
+
+  // Y el cálculo no entra en loop: devuelve las que sí puede resolver.
+  const resultado = calcularMezclas({ ...entrada, insumos: [] });
+  assert.deepEqual(resultado, []);
+});

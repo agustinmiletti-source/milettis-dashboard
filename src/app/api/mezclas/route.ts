@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/auth';
 import { getPrecioUnitario, Insumo } from '@/lib/db';
 import { MezclaSchema } from '@/lib/validation';
 import { recalcularMezclas } from '@/lib/mezclas-recalculo';
+import { resolverOrdenMezclas } from '@/lib/mezclas-costos';
 
 export async function GET() {
   try {
@@ -55,6 +56,29 @@ export async function PUT(req: NextRequest) {
     const { id, nombre, componentes } = await req.json();
     const { data: mezcla } = await supabase.from('mezclas').select('*').eq('id', id).eq('negocio_id', negocioId).single();
     if (!mezcla) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    // ¿La mezcla quedaría contenida en sí misma, directa o indirectamente?
+    const [{ data: todasMezclas }, { data: todosComponentes }] = await Promise.all([
+      supabase.from('mezclas').select('id, nombre, insumo_id').eq('negocio_id', negocioId),
+      supabase.from('mezcla_componentes').select('mezcla_id, insumo_id, gramos').eq('negocio_id', negocioId),
+    ]);
+
+    const componentesPropuestos = [
+      ...(todosComponentes || []).filter((c: any) => Number(c.mezcla_id) !== Number(id)),
+      ...(componentes || []).map((c: any) => ({ mezcla_id: id, insumo_id: Number(c.insumo_id), gramos: Number(c.gramos) })),
+    ];
+
+    const { ciclos } = resolverOrdenMezclas({
+      mezclas: todasMezclas || [],
+      componentes: componentesPropuestos,
+    });
+
+    if (ciclos.includes(Number(id))) {
+      return NextResponse.json(
+        { error: 'Esa mezcla se usaría a sí misma (aunque sea de forma indirecta). Sacá ese componente.' },
+        { status: 400 }
+      );
+    }
 
     await supabase.from('mezclas').update({ nombre }).eq('id', id).eq('negocio_id', negocioId);
     await supabase.from('insumos').update({ nombre }).eq('id', mezcla.insumo_id).eq('negocio_id', negocioId);

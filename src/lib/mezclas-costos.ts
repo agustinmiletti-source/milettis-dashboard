@@ -52,6 +52,54 @@ export function rindeMezcla(componentes: { gramos: number | string }[]): number 
   }, 0);
 }
 
+
+// Orden de cálculo de las mezclas cuando una usa a otra (premezcla → masa de
+// pastafrola). Devuelve las que se pueden calcular primero y, aparte, las que
+// caen en un ciclo (incluida una mezcla que se contiene a sí misma).
+export function resolverOrdenMezclas(input: {
+  mezclas: MezclaInput[];
+  componentes: ComponenteMezclaInput[];
+}): { orden: number[]; ciclos: number[] } {
+  const mezclas = input.mezclas ?? [];
+  const ids = mezclas.map(m => Number(m.id));
+  const mezclaPorInsumo = new Map<number, number>();
+  for (const mezcla of mezclas) mezclaPorInsumo.set(Number(mezcla.insumo_id), Number(mezcla.id));
+
+  const dependencias = new Map<number, Set<number>>();
+  const dependientes = new Map<number, number[]>();
+  for (const id of ids) {
+    dependencias.set(id, new Set());
+    dependientes.set(id, []);
+  }
+
+  for (const componente of input.componentes ?? []) {
+    const mezclaId = Number(componente.mezcla_id);
+    if (!dependencias.has(mezclaId)) continue;
+
+    const proveedorId = mezclaPorInsumo.get(Number(componente.insumo_id));
+    if (proveedorId == null || dependencias.get(mezclaId)!.has(proveedorId)) continue;
+
+    dependencias.get(mezclaId)!.add(proveedorId);
+    dependientes.get(proveedorId)!.push(mezclaId);
+  }
+
+  const pendientes = new Map<number, number>(ids.map(id => [id, dependencias.get(id)!.size]));
+  const listos = ids.filter(id => (pendientes.get(id) || 0) === 0);
+  const orden: number[] = [];
+
+  while (listos.length > 0) {
+    const id = listos.shift()!;
+    orden.push(id);
+    for (const dependiente of dependientes.get(id) || []) {
+      const restantes = (pendientes.get(dependiente) || 0) - 1;
+      pendientes.set(dependiente, restantes);
+      if (restantes === 0) listos.push(dependiente);
+    }
+  }
+
+  return { orden, ciclos: ids.filter(id => !orden.includes(id)) };
+}
+
 // Devuelve sólo las mezclas que tienen algo que actualizar: una mezcla sin
 // componentes válidos se deja como está en vez de ponerse en cero.
 export function calcularMezclas(input: {
@@ -64,33 +112,52 @@ export function calcularMezclas(input: {
     if (insumo?.id != null) insumosPorId.set(Number(insumo.id), insumo);
   }
 
+  const mezclasPorId = new Map<number, MezclaInput>();
+  for (const mezcla of input.mezclas ?? []) mezclasPorId.set(Number(mezcla.id), mezcla);
+
+  // Las mezclas se calculan de la base hacia arriba: el costo por gramo de la
+  // premezcla recién calculado pisa el precio viejo guardado en su insumo espejo.
+  const { orden } = resolverOrdenMezclas(input);
+  const gramoCalculadoPorInsumo = new Map<number, number>();
   const calculadas: MezclaCalculada[] = [];
 
-  for (const mezcla of input.mezclas ?? []) {
-    const componentes = (input.componentes ?? []).filter(c => Number(c.mezcla_id) === Number(mezcla.id));
+  for (const mezclaId of orden) {
+    const mezcla = mezclasPorId.get(mezclaId);
+    if (!mezcla) continue;
+
+    const componentes = (input.componentes ?? []).filter(c => Number(c.mezcla_id) === mezclaId);
 
     let gramos = 0;
     let costo = 0;
     for (const componente of componentes) {
-      const insumo = insumosPorId.get(Number(componente.insumo_id));
-      if (!insumo) continue;
-
       const gramosComponente = Number(componente.gramos);
       if (!Number.isFinite(gramosComponente) || gramosComponente <= 0) continue;
 
+      const insumoId = Number(componente.insumo_id);
+      const recienCalculado = gramoCalculadoPorInsumo.get(insumoId);
+      const insumo = insumosPorId.get(insumoId);
+      const precioPorGramo = recienCalculado !== undefined
+        ? recienCalculado
+        : insumo
+          ? precioUnitarioInsumo(insumo)
+          : null;
+      if (precioPorGramo === null) continue;
+
       gramos += gramosComponente;
-      costo += gramosComponente * precioUnitarioInsumo(insumo);
+      costo += gramosComponente * precioPorGramo;
     }
 
     if (gramos <= 0) continue;
 
+    const costoPorGramo = costo / gramos;
+    gramoCalculadoPorInsumo.set(Number(mezcla.insumo_id), costoPorGramo);
     calculadas.push({
-      mezclaId: Number(mezcla.id),
+      mezclaId,
       nombre: mezcla.nombre,
       insumoId: Number(mezcla.insumo_id),
       gramos,
       costo,
-      costoPorGramo: costo / gramos,
+      costoPorGramo,
     });
   }
 
