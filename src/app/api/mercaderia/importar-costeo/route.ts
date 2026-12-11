@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
+import { recalcularMezclas } from '@/lib/mezclas-recalculo';
 import {
   COSTEO_NOTAS,
   planificarImportacion,
@@ -91,9 +92,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Los precios de las materias primas cambiaron: las masas base se recalculan.
+    const mezclas = await recalcularMezclas(supabase, negocioId).catch(() => ({ actualizadas: 0, errores: [] }));
+
     return NextResponse.json({
       dryRun: false,
       resumen: plan.resumen,
+      mezclasActualizadas: mezclas.actualizadas,
       actualizados,
       creados,
       errores,

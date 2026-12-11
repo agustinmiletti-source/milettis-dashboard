@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { getPrecioUnitario, Insumo } from '@/lib/db';
 import { MezclaSchema } from '@/lib/validation';
+import { recalcularMezclas } from '@/lib/mezclas-recalculo';
 
 export async function GET() {
   try {
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
         componentes.map((c: any) => ({ mezcla_id: mezcla!.id, insumo_id: c.insumo_id, gramos: c.gramos, negocio_id: negocioId }))
       );
     }
-    await updateMezclaCost(supabase, negocioId, mezcla!.id, insumo!.id);
+    await recalcularMezclas(supabase, negocioId);
     return NextResponse.json({ mezclaId: mezcla!.id, insumoId: insumo!.id });
   } catch {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
@@ -63,7 +64,7 @@ export async function PUT(req: NextRequest) {
         componentes.map((c: any) => ({ mezcla_id: id, insumo_id: c.insumo_id, gramos: c.gramos, negocio_id: negocioId }))
       );
     }
-    await updateMezclaCost(supabase, negocioId, id, mezcla.insumo_id);
+    await recalcularMezclas(supabase, negocioId);
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
@@ -84,19 +85,3 @@ export async function DELETE(req: NextRequest) {
   }
 }
 
-async function updateMezclaCost(supabase: any, negocioId: number, mezclaId: number, insumoId: number) {
-  const { data: comps } = await supabase.from('mezcla_componentes').select('*').eq('mezcla_id', mezclaId).eq('negocio_id', negocioId);
-  const insumoIds = (comps || []).map((c: any) => c.insumo_id);
-  if (insumoIds.length === 0) return;
-  const { data: insumos } = await supabase.from('insumos').select('*').in('id', insumoIds);
-  const insMap = new Map((insumos || []).map((i: any) => [i.id, i]));
-  let totalG = 0, totalCosto = 0;
-  for (const c of comps || []) {
-    const ins = insMap.get(c.insumo_id);
-    if (!ins) continue;
-    totalG += c.gramos;
-    totalCosto += c.gramos * getPrecioUnitario(ins as Insumo);
-  }
-  const costoPorG = totalG > 0 ? totalCosto / totalG : 0;
-  await supabase.from('insumos').update({ precio_presentacion: costoPorG }).eq('id', insumoId).eq('negocio_id', negocioId);
-}

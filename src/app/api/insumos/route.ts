@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { getPrecioUnitario, Insumo } from '@/lib/db';
 import { InsumoSchema } from '@/lib/validation';
+import { recalcularMezclas } from '@/lib/mezclas-recalculo';
 
 export async function GET() {
   try {
@@ -14,11 +15,33 @@ export async function GET() {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+    // Rinde de cada masa base: la suma de gramos de sus componentes. La UI lo
+    // muestra al elegir la masa en una receta, para no cargar gramos a ciegas.
+    const [{ data: mezclasFilas }, { data: componentesFilas }] = await Promise.all([
+      supabase.from('mezclas').select('id, insumo_id').eq('negocio_id', negocioId),
+      supabase.from('mezcla_componentes').select('mezcla_id, gramos').eq('negocio_id', negocioId),
+    ]);
+
+    const gramosPorMezcla = new Map<number, number>();
+    for (const componente of componentesFilas || []) {
+      const gramos = Number((componente as any).gramos);
+      if (!Number.isFinite(gramos) || gramos <= 0) continue;
+      const clave = Number((componente as any).mezcla_id);
+      gramosPorMezcla.set(clave, (gramosPorMezcla.get(clave) || 0) + gramos);
+    }
+
+    const gramosPorInsumo = new Map<number, number>();
+    for (const mezcla of mezclasFilas || []) {
+      const gramos = gramosPorMezcla.get(Number((mezcla as any).id));
+      if (gramos) gramosPorInsumo.set(Number((mezcla as any).insumo_id), gramos);
+    }
+
     const result = (insumos || []).map((i: any) => ({
       ...i,
       categoria_nombre: i.categorias?.nombre || '',
       categoria_emoji: i.categorias?.emoji || '',
       precio_unitario: getPrecioUnitario(i as Insumo),
+      gramos_totales: gramosPorInsumo.get(Number(i.id)) ?? null,
       categorias: undefined,
     })).sort((a: any, b: any) => a.categoria_nombre.localeCompare(b.categoria_nombre) || a.nombre.localeCompare(b.nombre));
 
@@ -97,6 +120,14 @@ export async function PUT(req: NextRequest) {
       proveedor: body.proveedor || '', notas: body.notas || '', updated_at: new Date().toISOString(),
     }).eq('id', body.id).eq('negocio_id', negocioId);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Cambió el precio de una materia prima: las masas base que la usan tienen
+    // que reflejarlo. Si el insumo editado ES una masa base, su precio lo manda
+    // el recálculo, así que no se pisa lo que acaba de guardar el usuario.
+    if (!old.es_mezcla) {
+      await recalcularMezclas(supabase, negocioId).catch(() => null);
+    }
+
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });

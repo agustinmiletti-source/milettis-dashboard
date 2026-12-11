@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { recalcularMezclas } from './mezclas-recalculo';
 
 export interface ItemMercaderia {
   insumo_id?: number;
@@ -60,6 +61,11 @@ export async function aplicarMercaderiaItems(
       if (!error) { creados++; if (sumarStock && cantidad > 0) stockSumado++; }
       continue;
     }
+  }
+
+  // Una compra mueve precios de materias primas: las masas base se recalculan.
+  if (actualizados > 0 || creados > 0) {
+    await recalcularMezclas(client, negocioId).catch(() => null);
   }
 
   return { actualizados, creados, stockSumado };
