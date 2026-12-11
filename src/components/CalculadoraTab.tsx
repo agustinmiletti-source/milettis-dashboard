@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calculator, Plus, Trash2, Store, Tag, Percent, Info, ArrowRight, Wallet } from 'lucide-react';
 import { FinanceGate } from '@/components/FinanceGate';
+import { desgloseCanal, precioSugerido, tasaEfectiva } from '@/lib/canales-precio';
 
 // ---------- helpers ----------
 function fmt(n: number) {
@@ -22,9 +23,7 @@ interface Canal {
 interface Producto { id: number; nombre: string; precio_venta: number | null; costo_por_unidad: number; }
 
 // Tasa efectiva total que te descuenta el canal (fracción, ej 0.3025 = 30,25%).
-function tasa(c: Canal): number {
-  return c.comision / 100 * (1 + c.ivaComision / 100) + c.publicidad / 100 + c.impuestos / 100;
-}
+const tasa = tasaEfectiva;
 
 const CANALES_KEY = 'milettis_canales_precio';
 const CANALES_DEFAULT: Canal[] = [
@@ -86,6 +85,8 @@ function CalculadoraContenido() {
   const [modo, setModo] = useState<Modo>('igualar');
   const [margenObj, setMargenObj] = useState('60');
   const [redondeo, setRedondeo] = useState(true);
+  // Precio que el usuario quiere probar en cada canal (vacío = el sugerido).
+  const [preciosCanal, setPreciosCanal] = useState<Record<string, string>>({});
 
   // ganancia real
   const [costos, setCostos] = useState<CostosReales>(COSTOS_DEFAULT);
@@ -171,12 +172,17 @@ function CalculadoraContenido() {
 
   // Precio sugerido para un canal (mismo criterio que la sección 3)
   function calcPrecioSugerido(canal: Canal): number {
-    const t = tasa(canal);
-    let pvExacto = 0;
-    if (modo === 'igualar') { pvExacto = t >= 1 ? 0 : base / (1 - t); }
-    else { const den = 1 - t - m; pvExacto = den <= 0 ? 0 : C / den; }
-    return redondeo ? redondear(pvExacto) : Math.round(pvExacto);
+    return precioSugerido(canal, { modo, base, costo: C, margen: m, redondear: redondeo });
   }
+
+  // Sección A2: cuánto me queda en cada canal si lo vendo al precio que yo elijo.
+  const simulacion = useMemo(() => canales.map(canal => {
+    const sugerido = precioSugerido(canal, { modo, base, costo: C, margen: m, redondear: redondeo });
+    const precio = Number(preciosCanal[canal.id]) || sugerido;
+    const desglose = desgloseCanal({ precio, canal, costoProducto: C, costos });
+    return { canal, sugerido, desglose };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [canales, preciosCanal, modo, base, C, m, redondeo, costos]);
 
   // Sección: ganancia real (descuenta comisión + impuestos venta + costo + envase + costo fijo)
   const realRes = useMemo(() => {
@@ -391,6 +397,72 @@ function CalculadoraContenido() {
             ? 'Precio para que, después de la comisión, te quede lo mismo que vendiendo en el mostrador.'
             : 'Precio para lograr el margen objetivo sobre la venta, ya descontada la comisión.'}
         </p>
+
+        <div className="mt-4 border-t border-emerald-200 pt-4">
+          <h3 className="mb-1 text-sm font-semibold text-emerald-800">¿Cuánto me queda si lo vendo a otro precio?</h3>
+          <p className="mb-3 text-xs text-emerald-700">
+            Cada canal arranca con su precio sugerido. Cambialo y ves al instante qué te queda en ese canal,
+            descontando comisión, IVA, impuesto a la venta, envase y costo fijo por unidad.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-emerald-200 text-left text-xs uppercase text-emerald-700">
+                  <th className="py-2 pr-3">Canal</th>
+                  <th className="py-2 pr-3">Lo vendo a</th>
+                  <th className="py-2 pr-3">Se lleva el canal</th>
+                  <th className="py-2 pr-3">Me queda</th>
+                  <th className="py-2">Sobre el precio</th>
+                </tr>
+              </thead>
+              <tbody>
+                {simulacion.map(({ canal, sugerido, desglose }) => (
+                  <tr key={canal.id} className="border-b border-emerald-100 last:border-0">
+                    <td className="py-2 pr-3 font-medium text-gray-800">{canal.nombre}</td>
+                    <td className="py-2 pr-3">
+                      <div className="flex items-center gap-1">
+                        <span className="text-gray-400">$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={preciosCanal[canal.id] ?? (sugerido ? String(sugerido) : '')}
+                          onChange={e => setPreciosCanal(prev => ({ ...prev, [canal.id]: e.target.value }))}
+                          className="w-24 rounded-md border border-emerald-300 px-2 py-1 text-sm"
+                        />
+                        {preciosCanal[canal.id] !== undefined && sugerido > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPreciosCanal(prev => { const next = { ...prev }; delete next[canal.id]; return next; })}
+                            className="text-[10px] text-emerald-700 underline"
+                          >
+                            sugerido
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2 pr-3 text-gray-600">
+                      {fmt(desglose.totalCanal)}
+                      <span className="ml-1 text-xs text-gray-400">({pct(desglose.tasa)})</span>
+                    </td>
+                    <td className="py-2 pr-3">
+                      <span className={`text-base font-bold ${desglose.ganancia >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                        {fmt(desglose.ganancia)}
+                      </span>
+                      {(desglose.impVenta > 0 || desglose.envase > 0 || desglose.costoFijoUnidad > 0) && (
+                        <span className="ml-1 text-[10px] text-gray-400">ya con impuestos y costos propios</span>
+                      )}
+                    </td>
+                    <td className="py-2">
+                      <span className={desglose.pctGanancia >= 0.15 ? 'text-emerald-600' : desglose.pctGanancia >= 0 ? 'text-amber-600' : 'text-red-600'}>
+                        {pct(desglose.pctGanancia)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {/* Ganancia real por producto */}
