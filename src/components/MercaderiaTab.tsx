@@ -8,7 +8,7 @@ import { ImportarCosteo } from '@/components/ImportarCosteo';
 interface Insumo {
   id: number;
   nombre: string;
-  categoria_id: number;
+  categoria_id: number | null;
   categoria_nombre: string;
   categoria_emoji: string;
   presentacion: string;
@@ -107,7 +107,7 @@ export function MercaderiaTab({ onChanged }: { onChanged?: () => void }) {
     setEditId(i.id);
     setEditForm({
       nombre: i.nombre,
-      categoria_id: i.categoria_id,
+      categoria_id: i.categoria_id ?? 0,
       cantidad: String(i.cantidad ?? 1),
       unidad: i.unidad || 'g',
       precio: String(i.precio_presentacion ?? 0),
@@ -124,7 +124,7 @@ export function MercaderiaTab({ onChanged }: { onChanged?: () => void }) {
         body: JSON.stringify({
           id: i.id,
           nombre: editForm.nombre.trim(),
-          categoria_id: Number(editForm.categoria_id) || i.categoria_id,
+          categoria_id: Number(editForm.categoria_id) || null,
           presentacion: i.presentacion || '',
           cantidad: Number(editForm.cantidad) || 1,
           unidad: editForm.unidad,

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const InsumoSchema = z.object({
   nombre: z.string().min(1, "Nombre obligatorio").max(100, "Máximo 100 caracteres"),
-  categoria_id: z.number().min(1, "Selecciona una categoría"),
+  categoria_id: z.number().int().min(1, "Selecciona una categoría").nullable().optional(),
   presentacion: z.string().max(50, "Máximo 50 caracteres").optional().default(''),
   cantidad: z.number().min(0.01, "La cantidad debe ser mayor a 0"),
   unidad: z.string().min(1, "Selecciona una unidad"),
