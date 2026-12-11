@@ -27,7 +27,9 @@ export default function MezclasTab() {
 
   const load = useCallback(() => {
     fetch('/api/mezclas').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(d => { setMezclas(d.mezclas); setComponentes(d.componentes); }).catch(() => {});
-    fetch('/api/insumos').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(d => setInsumos(d.filter((i: Insumo) => !i.es_mezcla))).catch(() => {});
+    // Las mezclas se pueden usar como componente de otra mezcla (premezcla →
+    // masa de pastafrola), así que no se filtran.
+    fetch('/api/insumos').then(r => { if (r.ok) return r.json(); throw new Error('auth'); }).then(setInsumos).catch(() => {});
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -147,7 +149,9 @@ export default function MezclasTab() {
                   <div key={idx} className="flex gap-2 mb-2">
                     <select value={comp.insumo_id} onChange={e => { const nc = [...formComps]; nc[idx].insumo_id = Number(e.target.value); setFormComps(nc); }} className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm">
                       <option value="">Seleccionar insumo...</option>
-                      {insumos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                      {insumos
+                        .filter((i: Insumo) => i.id !== (editing as unknown as { insumo_id?: number } | null)?.insumo_id)
+                        .map(i => <option key={i.id} value={i.id}>{i.nombre}{i.es_mezcla ? ' · masa base' : ''}</option>)}
                     </select>
                     <input type="number" value={comp.gramos || ''} onChange={e => { const nc = [...formComps]; nc[idx].gramos = e.target.value === '' ? 0 : Number(e.target.value); setFormComps(nc); }} placeholder="Gramos" className="w-28 border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                     <button onClick={() => setFormComps(formComps.filter((_, i) => i !== idx))} className="p-2 hover:bg-red-50 rounded-lg"><Trash2 size={14} className="text-red-400" /></button>
