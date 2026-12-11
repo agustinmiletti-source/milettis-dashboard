@@ -142,6 +142,8 @@ function CalculadoraContenido() {
 
   function elegirProducto(id: string) {
     setProdId(id);
+    // Cambiar de producto descarta los precios probados a mano para ese otro producto.
+    setPreciosCanal({});
     const p = productos.find(x => String(x.id) === id);
     if (p) { setCosto(String(Math.round(p.costo_por_unidad))); setPrecioBase(String(p.precio_venta || '')); }
   }
